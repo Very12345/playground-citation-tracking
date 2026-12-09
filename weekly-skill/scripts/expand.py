@@ -20,6 +20,8 @@ from collections import defaultdict
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import _common as C  # noqa: E402
+import time
+import time
 
 
 def same_author(left: str, right: str) -> bool:
@@ -236,6 +238,7 @@ def main() -> int:
     parser.add_argument("--depth", type=int, default=2, help="citation layers to traverse (auto-stops when no records exist)")
     parser.add_argument("--max-per-layer", type=int, default=40)
     args = parser.parse_args()
+    started = time.time()
     paths = C.resolve_paths(args)
     corpus_path = os.path.join(paths["work"], "corpus.json")
     if not os.path.isfile(corpus_path):
@@ -260,6 +263,8 @@ def main() -> int:
     for edge in edges:
         adjacency[edge["from"]].append(edge["to"])
     depth_of: dict[str, int] = {seed_id: 0}
+    parent_of: dict[str, str] = {}
+    locator_of: dict[str, str] = {}
     frontier = [seed_id]
     while frontier:
         following: list[str] = []
@@ -267,8 +272,34 @@ def main() -> int:
             for neighbour in adjacency.get(node, []):
                 if neighbour not in depth_of:
                     depth_of[neighbour] = depth_of[node] + 1
+                    parent_of[neighbour] = node
                     following.append(neighbour)
         frontier = following
+    for edge in edges:
+        locator_of.setdefault(edge["to"], edge["locators"][0] if edge.get("locators") else "")
+
+    def path_to(node: str) -> list[dict]:
+        hops: list[dict] = []
+        current = node
+        seen = set()
+        while current in parent_of and current not in seen:
+            seen.add(current)
+            upstream = parent_of[current]
+            hops.append({
+                "from": upstream,
+                "to": current,
+                "locator": locator_of.get(current, ""),
+            })
+            current = upstream
+        hops.reverse()
+        return hops
+
+    citation_paths = [
+        {"target": node, "depth": depth, "hops": path_to(node)}
+        for node, depth in sorted(depth_of.items(), key=lambda item: (item[1], item[0]))
+        if depth >= 1
+    ]
+
     depth_reached = max(depth_of.values()) if depth_of else 1
 
     pruned = 0
@@ -368,6 +399,7 @@ def main() -> int:
             "missing": missing,
             "declared_counts": declared,
         },
+        "paths": citation_paths,
         "conflicts": [edge for edge in edges if not edge.get("direction_verified", True)],
     }
     C.write_json(os.path.join(paths["work"], "graph.json"), graph)
@@ -398,6 +430,7 @@ def main() -> int:
     elif depth_note:
         state, code = "partial", "DEPTH_LIMITED"
 
+    C.record_timing(paths["work"], "expand", time.time() - started, edges=len(edges), nodes=len(nodes))
     C.emit_status(
         state,
         next_command=C.next_command("emit.py", work=paths["work"], output=paths["output"]),

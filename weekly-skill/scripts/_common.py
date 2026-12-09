@@ -317,6 +317,20 @@ def extra_position(contract: dict | None) -> str:
     return "top"
 
 
+def record_timing(work_dir: str, stage: str, seconds: float, **counters) -> None:
+    """Append this stage's wall time to work/perf.json so the run can report its cost."""
+    path = os.path.join(work_dir, "perf.json")
+    data: dict = {}
+    if os.path.isfile(path):
+        try:
+            data = read_json(path)
+        except (json.JSONDecodeError, OSError):
+            data = {}
+    data.setdefault("stages", {})[stage] = {"seconds": round(seconds, 3), **counters}
+    data["total_seconds"] = round(sum(v.get("seconds", 0) for v in data["stages"].values()), 3)
+    write_json(path, data)
+
+
 def die(code: str, hint: str, exit_code: int = 1):
     emit_status("error", code=code, hint=hint)
     sys.exit(exit_code)
