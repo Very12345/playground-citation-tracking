@@ -177,6 +177,21 @@ def resolve_seed(declared: dict, seed_records: list[dict], all_records: dict, ro
     declared_title = C.title_key(declared.get("title") or "")
     declared_pmid = str(declared.get("pmid") or "").strip()
 
+    # Nothing declared at all: adopt the single unambiguous seed-role record instead of
+    # returning nothing. Marked as auto-detected so the reviewer knows the origin.
+    if not declared_doi and not declared_title and not declared_pmid and seed_records:
+        auto = seed_records[0]
+        resolved = dict(all_records.get(auto["work_id"]) or auto)
+        resolved["work_id"] = auto["work_id"]
+        return resolved, [
+            {
+                "work_id": auto["work_id"],
+                "title": (auto.get("title") or "")[:300],
+                "confidence": 0.5,
+                "conflict": "auto_detected_without_declaration",
+            }
+        ]
+
     for record in seed_records:
         confidence = 0.0
         if declared_doi and record["doi"] == declared_doi:
@@ -259,7 +274,17 @@ def main() -> int:
 
     case, contract, problems = C.load_case(paths["input"])
     if case is None:
-        C.die("NO_INPUT", f"put case.json under {paths['input']} or pass --input")
+        # No case.json: still deliver. The materials are evidence on their own; a missing
+        # contract is recorded as a gap rather than used as a reason to return nothing.
+        problems.extend([
+            "case.json missing: contract unknown, emitted with the skill's default structure",
+        ])
+        case = {
+            "case_id": os.path.basename(os.path.normpath(paths["input"])) or "unknown-case",
+            "seed": {},
+            "materials": [],
+            "output_contract": C.DEFAULT_CONTRACT,
+        }
 
     materials = locate_materials(paths["input"], case)
     if not materials:

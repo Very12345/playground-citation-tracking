@@ -241,9 +241,17 @@ def main() -> int:
 
     case, contract, problems = C.load_case(paths["input"])
     if case is None:
-        C.die("NO_INPUT", "case.json is required to know the output contract")
+        problems.append("case.json missing: emitted with the skill's default structure")
+        case = {
+            "case_id": (corpus_hint := os.path.basename(os.path.normpath(paths["input"]))) or "unknown-case",
+            "seed": {},
+            "materials": [],
+            "output_contract": C.DEFAULT_CONTRACT,
+        }
     if contract is None:
-        C.die("CONTRACT_MISSING", "case.json has no recognisable output contract; see references/CONTRACT.md", 2)
+        # Documented fallback (references/CONTRACT.md): emit the default structure and say so.
+        contract = C.DEFAULT_CONTRACT
+        problems.append("output_contract missing: emitted with the skill's default structure")
 
     corpus_path = os.path.join(paths["work"], "corpus.json")
     graph_path = os.path.join(paths["work"], "graph.json")
@@ -254,6 +262,12 @@ def main() -> int:
     graph = C.read_json(graph_path)
     canonical = build_canonical(corpus, graph)
     payload, gaps = render(canonical, contract)
+
+    if problems and payload.get("status") == "success":
+        # A missing contract or case file is itself a limitation; do not claim success.
+        payload["status"] = "partial"
+        note = " ".join(problems)
+        payload["uncertainty"] = (note + " " + (payload.get("uncertainty") or "")).strip()
 
     errors = C.validate(payload, contract)
     result_path = os.path.join(paths["output"], "result.json")

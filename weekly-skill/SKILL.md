@@ -71,9 +71,9 @@ python /skills/weekly-skill/scripts/selfcheck.py --input /input --work /app/work
 
 | CODE | 含义 | 动作 |
 |-|-|-|
-| `NO_INPUT` | 找不到 `case.json` 或材料文件 | 确认 `/input` 与 `case.json.materials` 路径；列出实际找到的文件名，不猜内容 |
+| `NO_INPUT` | 找不到 `case.json` 或材料文件 | 先 `ls /input` 确认实际文件名。`case.json` 缺失时流程**不会空手退出**：按默认结构出件并在 `uncertainty` 声明契约未知；材料也缺失才真正无法出件 |
 | `SEED_UNRESOLVED` | 声明的种子与材料都不匹配 | 在 `seed_candidates` 保留最佳候选 + 冲突，`status=partial`，不要自己造一个种子 |
-| `CONTRACT_MISSING` | `case.json` 无可用契约 | 按 `references/CONTRACT.md` 的保底结构出件并在 `uncertainty` 声明 |
+| `CONTRACT_MISSING` | `case.json` 无可用契约 | 按 `references/CONTRACT.md` 的保底结构出件，`status=partial` 并在 `uncertainty` 声明 |
 | `PARSE_PARTIAL` | 部分材料无法解析 | 继续用能解析的部分，`unparsed` 列表写进 `uncertainty` |
 | `DIRECTION_CONFLICT` | 同一对论文被两个方向同时主张 | 保留双方证据，`direction_verified=false`，在 `uncertainty` 点名；不得静默二选一 |
 | `EDGES_DROPPED` | 有自环/重复边被丢弃 | 丢弃原因已记录在 `graph.json.dropped_edges`，无需人工干预，仅在报告里说明 |

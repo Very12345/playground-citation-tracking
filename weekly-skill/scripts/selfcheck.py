@@ -27,7 +27,10 @@ def check_bundle(paths: dict) -> tuple[int, list[str], list[str]]:
 
     case, contract, problems = C.load_case(paths["input"])
     if case is None:
-        return 1, ["case.json missing: cannot verify contract"], warnings
+        # Without a case we cannot check conformance, but a well-formed result is still
+        # worth delivering; report it as a warning the caller must read.
+        warnings.append("case.json missing: contract conformance could not be verified")
+        case, contract = {"case_id": None}, None
     warnings.extend(problems)
 
     result_path = os.path.join(paths["output"], "result.json")

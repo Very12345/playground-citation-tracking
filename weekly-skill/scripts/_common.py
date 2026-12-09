@@ -21,6 +21,16 @@ import unicodedata
 SKILL_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPTS = os.path.join(SKILL_ROOT, "scripts")
 
+# The NEXT= line is meant to be copied and run verbatim. On a Windows console whose
+# stdout defaults to GBK, a non-ASCII path (Chinese directory names are common) would be
+# mangled and the printed command would no longer execute. Force UTF-8 on both streams so
+# what we print is exactly the path we used.
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+    except (AttributeError, ValueError):  # older interpreters or redirected streams
+        pass
+
 
 # ---------------------------------------------------------------- paths
 
@@ -58,12 +68,18 @@ def emit_status(state: str, next_command: str | None = None, code: str | None = 
         print("SUMMARY " + " ".join(f"{k}={v}" for k, v in counters.items()))
 
 
+def _quote(value: str) -> str:
+    """Quote a path so the printed NEXT= line stays runnable with spaces in it."""
+    text = str(value)
+    return f'"{text}"' if any(ch in text for ch in " 	()&") else text
+
+
 def next_command(script: str, **flags) -> str:
-    chunks = [f"python {os.path.join(SCRIPTS, script)}"]
+    chunks = [f"python {_quote(os.path.join(SCRIPTS, script))}"]
     for key, value in flags.items():
         if value is None:
             continue
-        chunks.append(f"--{key.replace('_', '-')} {value}")
+        chunks.append(f"--{key.replace('_', '-')} {_quote(value)}")
     return " ".join(chunks)
 
 
@@ -215,6 +231,25 @@ def validate(instance, schema, root=None, path="$") -> list[str]:
 
 
 # ---------------------------------------------------------------- case loading
+
+DEFAULT_CONTRACT = {
+    "type": "object",
+    "additionalProperties": True,
+    "required": ["case_id", "status", "seed", "backward", "forward", "related", "edges", "coverage", "uncertainty"],
+    "properties": {
+        "case_id": {"type": "string"},
+        "status": {"type": "string", "enum": ["success", "partial", "failed"]},
+        "seed": {"type": "object"},
+        "seed_candidates": {"type": "array"},
+        "backward": {"type": "array"},
+        "forward": {"type": "array"},
+        "related": {"type": "array"},
+        "edges": {"type": "array"},
+        "coverage": {"type": "object"},
+        "uncertainty": {"type": "string"},
+    },
+}
+
 
 CONTRACT_KEYS = ("output_contract", "outputContract", "expected_output", "output",
                  "output_schema", "result_contract", "contract")
