@@ -24,4 +24,4 @@
 
 ## 不确定性
 
-requested depth 2 but the materials only support 1; no intermediate hop was invented to reach further lateral/method-related links need shared reference evidence from a second record layer; none is present in these materials, so no lateral edge is asserted
+requested depth 2 but the materials only support 1; no intermediate hop was invented to reach further lateral links are derived only from shared reference lists (bibliographic coupling, >=2 shared works); they are reported in 'related' and never as citation edges
