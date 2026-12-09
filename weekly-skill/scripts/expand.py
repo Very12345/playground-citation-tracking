@@ -47,6 +47,24 @@ def same_author(left: str, right: str) -> bool:
     return long.startswith(short) and len(short) >= 4
 
 
+def title_matches(left: str, right: str) -> bool:
+    """Equal titles, or one carrying a short venue prefix the other lacks.
+
+    Europe PMC often stores ``"Science (New York, N.Y.). The case for open computer programs"``
+    where Crossref stores only the article title. Suffix matching recovers those pairs
+    without merging genuinely different works, because the extra prefix must be short.
+    """
+    a, b = C.norm_title(left), C.norm_title(right)
+    if not a or not b:
+        return False
+    if a == b:
+        return True
+    short, long = (a, b) if len(a) <= len(b) else (b, a)
+    if len(long) - len(short) > 80:
+        return False
+    return long.endswith(short) or long.startswith(short + " ")
+
+
 def build_entities(records: dict) -> tuple[dict, list[dict], list[str]]:
     """Cluster records into entities. Weak evidence stays 'suspected', never merged away."""
     clusters: list[dict] = []
@@ -59,8 +77,14 @@ def build_entities(records: dict) -> tuple[dict, list[dict], list[str]]:
         target = None
         if doi and doi in by_doi:
             target = by_doi[doi]
-        elif tkey:
-            for candidate in by_title[tkey]:
+        elif tkey or record.get("title"):
+            candidates_here = list(by_title.get(tkey, []))
+            if not candidates_here and record.get("title"):
+                # suffix-prefix variant: scan the bucket of the record's own key only
+                for other_key, bucket in by_title.items():
+                    if title_matches(record["title"], other_key):
+                        candidates_here.extend(bucket)
+            for candidate in candidates_here:
                 left_author = candidate.get("author") or ""
                 right_author = record.get("authors") or ""
                 author_match = same_author(left_author, right_author)
