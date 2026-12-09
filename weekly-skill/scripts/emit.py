@@ -116,7 +116,7 @@ def build_canonical(corpus: dict, graph: dict) -> dict:
         "seed": {
             "doi": seed_record.get("doi") or (seed.get("declared") or {}).get("doi") or "",
             "title": (seed_record.get("title") or (seed.get("declared") or {}).get("title") or "")[:300],
-            "resolved": bool(seed_id),
+            "resolved": bool(seed_id) and not seed_record.get("synthetic"),
             "pmid": str(seed_record.get("pmid") or (seed.get("declared") or {}).get("pmid") or ""),
         },
         "seed_candidates": seed.get("candidates") or [],
@@ -214,8 +214,8 @@ def report_markdown(payload: dict, graph: dict) -> str:
     summary_rows = [
         f"| 后向（种子引用，一跳） | {len(backward)} |",
         f"| 前向（引用种子） | {len(forward)} |",
-        f"| 仅方法关联（共享参考文献，不画成引用边） | {len(related)} |",
-        f"| 二跳（被引论文的参考文献） | {sum(v for k, v in by_depth.items() if k not in ('0', '1'))} |",
+        f"| 仅方法关联（共享参考文献） | {len([i for i in related if not str(i.get('why','')).startswith('二跳')])} |",
+        f"| 二跳文献（被引论文引用） | {len([i for i in related if str(i.get('why','')).startswith('二跳')])} |",
         f"| 边总数 | {len(payload.get('edges') or [])} |",
     ]
     lines = [
@@ -237,12 +237,20 @@ def report_markdown(payload: dict, graph: dict) -> str:
     lines += ["", "## 前向文献（后续工作）", ""]
     for item in forward[:20]:
         lines.append(f"- [{item.get('year')}] {item.get('title')} — `{item.get('work_id')}` ({', '.join(item.get('sources') or [])})")
-    if related:
-        lines += ["", "## 仅方法关联（不画成引用边）", ""]
-        for item in related[:20]:
+    coupled = [item for item in related if not str(item.get("why", "")).startswith("二跳")]
+    indirect = [item for item in related if str(item.get("why", "")).startswith("二跳")]
+    lines += ["", "## 仅方法关联（共享参考文献，不画成引用边）", ""]
+    if coupled:
+        for item in coupled[:20]:
             lines.append(f"- {item.get('title')} — 证据：{item.get('why')}")
     else:
-        lines += ["", "## 仅方法关联（不画成引用边）", "", "- 本次材料中没有可核验的共同证据，故未声明任何关联边。"]
+        lines.append("- 本次材料中没有可核验的共同参考文献证据，故未声明方法关联。")
+    if indirect:
+        lines += ["", "## 二跳文献（被引论文引用的文献，不是种子的直接引用）", ""]
+        for item in indirect[:20]:
+            lines.append(f"- [{item.get('year')}] {item.get('title')} — {item.get('why')}")
+        if len(indirect) > 20:
+            lines.append(f"- 其余 {len(indirect) - 20} 条见 `result.json` 的 `related`。")
     by_depth = ((graph.get("coverage") or {}).get("by_depth") or {})
     deeper = sum(count for depth, count in by_depth.items() if depth not in ("0", "1"))
     if deeper:

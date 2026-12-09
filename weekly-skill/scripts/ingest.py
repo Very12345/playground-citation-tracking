@@ -341,6 +341,22 @@ def main() -> int:
                     "pdf_references",
                 )
                 raw_backward.append({"parent": None, "to": work, "locator": f"{label}#ref[{entry['index']}]", "source": "pdf_references"})
+
+            # A PDF whose front matter prints a DOI can supply the seed identity when
+            # case.json declares none. Only used as a fallback: a declared DOI always wins.
+            declared_now = C.declared_seed(case)
+            if not C.norm_doi(declared_now.get("doi")) and not (declared_now.get("title") or "").strip():
+                hint = pdfrefs.extract_seed_hint(path)
+                hint_doi = C.norm_doi(hint.get("doi"))
+                if hint_doi:
+                    add_record(
+                        "doi:" + hint_doi,
+                        {"title": "", "year": None, "doi": hint_doi, "authors": "",
+                         "native": f"{label}#front", "declared_only": True},
+                        f"{label}#front",
+                        "seed",
+                        "pdf_frontmatter",
+                    )
             continue
         try:
             payload = C.read_json(path)
@@ -384,6 +400,25 @@ def main() -> int:
 
     declared = C.declared_seed(case)
     seed, candidates = resolve_seed(declared, seed_records, records, roles)
+
+    if seed is None:
+        # Last resort: a PDF with no declared identity still has a reference list worth
+        # delivering. Adopt the file itself as a synthetic seed so the graph forms, and
+        # mark it unresolved so nobody mistakes the filename for a verified identity.
+        pdf_files = [item["file"] for item in parsed_files if item.get("kind") == "pdf_references"]
+        if pdf_files:
+            pseudo = "file:" + os.path.basename(pdf_files[0])
+            seed = {"work_id": pseudo, "title": "", "year": None, "doi": None, "authors": "",
+                    "sources": ["pdf_filename"], "locators": [pdf_files[0]], "synthetic": True}
+            records.setdefault(pseudo, dict(seed))
+            roles.setdefault(pseudo, "seed")
+            candidates = [{
+                "work_id": pseudo,
+                "title": "",
+                "confidence": 0.3,
+                "conflict": "pdf_only_without_declared_seed",
+            }]
+            problems.append("seed identity could not be verified; the PDF file itself is used as the graph root")
 
     for item in forward:
         pass  # forward edges are materialised once the seed identity is known

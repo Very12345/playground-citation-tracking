@@ -61,10 +61,13 @@ def build_entities(records: dict) -> tuple[dict, list[dict], list[str]]:
             target = by_doi[doi]
         elif tkey:
             for candidate in by_title[tkey]:
-                author_match = same_author(candidate.get("author") or "", record.get("authors") or "")
+                left_author = candidate.get("author") or ""
+                right_author = record.get("authors") or ""
+                author_match = same_author(left_author, right_author)
+                author_unknown = bool(left_author) != bool(right_author)
                 year_a, year_b = candidate["year"], record.get("year")
                 close_year = not year_a or not year_b or abs(year_a - year_b) <= 1
-                if author_match and close_year:
+                if (author_match or author_unknown) and close_year:
                     target = candidate
                     break
         if target is None:
@@ -86,7 +89,7 @@ def build_entities(records: dict) -> tuple[dict, list[dict], list[str]]:
         cluster["entity_id"] = entity_id
         if len(members) > 1:
             dois = {records[member].get("doi") for member in members if records[member].get("doi")}
-            strong = len(dois) <= 1
+            strong = len(dois) <= 1 and all((records[m].get("authors") or "") for m in members)
             cluster["merge_confidence"] = "merged" if strong else "suspected_duplicate"
             cluster["version_relation"] = version_relation(dois, records, members)
             cluster["merge_evidence"] = sorted(
@@ -94,7 +97,19 @@ def build_entities(records: dict) -> tuple[dict, list[dict], list[str]]:
             )
             if not strong:
                 notes.append(f"{entity_id}: {len(dois)} distinct DOIs share a title; kept as suspected duplicate")
-    return entity_of, [c for c in clusters if len(c["members"]) > 1], notes
+    # Every title collision is reported, so a reader can audit what was merged and what
+    # stayed apart. Silent duplicates are the failure mode this guards against.
+    collisions = []
+    title_groups: dict[str, list[str]] = defaultdict(list)
+    for work_id in records:
+        key = C.title_key((records[work_id].get("title") or ""))
+        if key:
+            title_groups[key].append(work_id)
+    for key, members in title_groups.items():
+        if len(members) > 1:
+            collisions.append({"title_key": key, "members": sorted(members)})
+
+    return entity_of, [c for c in clusters if len(c["members"]) > 1], notes, collisions
 
 
 PREFIX_VENUE = {
@@ -176,6 +191,39 @@ def compute_related(corpus: dict, entity_of: dict, edges: list[dict], seed_id: s
     return related
 
 
+def merge_related(related: list[dict], corpus: dict, records: dict, edges: list[dict],
+                  seed_id: str, depth_of: dict) -> list[dict]:
+    """Add second-layer works to the candidate list as indirect relations.
+
+    A layer-2 paper is not one of the seed's references, so it must not enter `backward`.
+    Leaving it only inside the edge table hides it from anyone reading the candidate list,
+    so it is surfaced as a lateral entry whose `why` names the parent that cites it.
+    """
+    seen = {item["work_id"] for item in related}
+    parents: dict[str, str] = {}
+    for edge in edges:
+        if edge["from"] != seed_id and depth_of.get(edge["from"]) == 1:
+            parents.setdefault(edge["to"], edge["from"])
+    for work, depth in sorted(depth_of.items()):
+        if depth < 2 or work in seen:
+            continue
+        record = records.get(work) or {}
+        parent = parents.get(work, "")
+        related.append(
+            {
+                "work_id": work,
+                "title": (record.get("title") or "")[:300],
+                "year": record.get("year"),
+                "doi": record.get("doi"),
+                "direction": "lateral",
+                "sources": record.get("sources") or [],
+                "why": f"二跳：被 {parent} 引用（不是种子的直接引用）" if parent else "二跳：位于第二层",
+            }
+        )
+        seen.add(work)
+    return related
+
+
 def collect_edges(corpus: dict, entity_of: dict) -> tuple[list[dict], list[dict]]:
     """Deduplicate edges by (from,to,direction) and fold sources into one record."""
     kept: dict[tuple, dict] = {}
@@ -251,7 +299,7 @@ def main() -> int:
         C.emit_status("error", code="SEED_UNRESOLVED", hint="ingest.py found no seed; refusing to invent one")
         return 2
 
-    entity_of, duplicate_clusters, merge_notes = build_entities(records)
+    entity_of, duplicate_clusters, merge_notes, collisions = build_entities(records)
     edges, dropped = collect_edges(corpus, entity_of)
 
     seed_id = entity_of.get(corpus["seed"]["work_id"], corpus["seed"]["work_id"])
@@ -387,8 +435,12 @@ def main() -> int:
         "nodes": sorted(nodes.values(), key=lambda node: node["work_id"]),
         "edges": edges,
         "dropped_edges": dropped,
-        "identity": {"duplicate_clusters": duplicate_clusters, "notes": merge_notes},
-        "related": compute_related(corpus, entity_of, edges, seed_id),
+        "identity": {
+            "duplicate_clusters": duplicate_clusters,
+            "title_collisions": collisions,
+            "notes": merge_notes,
+        },
+        "related": merge_related(compute_related(corpus, entity_of, edges, seed_id), corpus, records, edges, seed_id, depth_of),
         "related_note": (
             "lateral links are derived only from shared reference lists (bibliographic coupling, >=2 shared works); "
             "they are reported in 'related' and never as citation edges"
