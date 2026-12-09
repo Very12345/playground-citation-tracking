@@ -318,6 +318,11 @@ def main() -> int:
         forward = [edge for edge in edges if edge["direction"] == "forward"]
 
     depth_note = ""
+    if len(backward) > args.max_per_layer:
+        depth_note = (
+            f"{len(backward)} backward entries exceed the soft limit {args.max_per_layer}; "
+            "all were kept and none truncated, the count is recorded in coverage.beyond_soft_limit"
+        )
     if pruned:
         depth_note = f"{pruned} edge(s) beyond depth {args.depth} were pruned and are listed in dropped_edges"
     elif args.depth > depth_reached:
@@ -394,7 +399,8 @@ def main() -> int:
             "forward": len(forward),
             "by_depth": {str(d): sum(1 for value in depth_of.values() if value == d) for d in sorted(set(depth_of.values()))},
             "max_per_layer": args.max_per_layer,
-            "truncated": max(0, len(backward) - args.max_per_layer),
+            "beyond_soft_limit": max(0, len(backward) - args.max_per_layer),
+            "truncated": 0,
             "pruned_beyond_depth": pruned,
             "missing": missing,
             "declared_counts": declared,
