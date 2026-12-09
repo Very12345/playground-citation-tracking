@@ -88,13 +88,22 @@ def iter_records(kind: str, node: dict, file_label: str):
             "seed",
             None,
         )
+        parent_doi = C.norm_doi(node.get("DOI")) or file_label
         for index, ref in enumerate(node.get("reference") or []):
             ref_doi = C.norm_doi(ref.get("DOI"))
-            ref_title = ref.get("article-title") or ref.get("unstructured") or ""
+            ref_title = (ref.get("article-title") or ref.get("volume-title")
+                         or ref.get("unstructured") or "")
             ref_year = _year(ref.get("year"))
             native = ref_doi or C.title_key(ref_title) or (ref.get("key") or f"idx{index}")
+            # An entry with no DOI and no title still exists in the reference list. Give it
+            # an id scoped to its parent so it neither collapses into other bare entries
+            # nor silently disappears from the graph.
+            anon = not ref_doi and not C.title_key(ref_title)
+            work = (("doi:" + ref_doi) if ref_doi
+                    else ("anon:" + str(parent_doi) + "#" + str(ref.get("key") or index)) if anon
+                    else ("title:" + C.title_key(ref_title)))
             yield (
-                ("doi:" + ref_doi) if ref_doi else ("title:" + C.title_key(ref_title)),
+                work,
                 {
                     "title": ref_title[:400],
                     "year": ref_year,

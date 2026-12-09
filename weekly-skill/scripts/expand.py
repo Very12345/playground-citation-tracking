@@ -424,6 +424,15 @@ def main() -> int:
     for work, node in nodes.items():
         node["depth"] = depth_of.get(work)
 
+    # Edges that do not start at the seed are indirect: label them lateral so the edge
+    # table agrees with the node depth and `coverage.backward` counts only seed-origin
+    # references.
+    for edge in edges:
+        if edge["from"] != seed_id and depth_of.get(edge["from"], 0) >= 1:
+            edge["direction"] = "lateral"
+    backward = [edge for edge in edges if edge["direction"] == "backward"]
+    forward = [edge for edge in edges if edge["direction"] == "forward"]
+
     graph = {
         "case_id": corpus.get("case_id"),
         "seed": {
