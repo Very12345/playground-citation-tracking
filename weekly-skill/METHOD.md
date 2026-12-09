@@ -65,9 +65,11 @@
 | `reg-versions` | 加一条同题不同 DOI 的预印本孪生 + 一篇同名不同作者年份的诱饵 | 孪生标 `suspected_duplicate` 未合并；诱饵未被合并 |
 | `reg-missing` | 清空前向记录但上游计数仍为 31/15 | `status=partial`，`coverage.missing` 点名"上游 31 vs 可获取 0" |
 
-真实案例上的实测（一层材料）：后向 90 条、前向 13 条、自环 1 条被丢弃并记录、身份合并 1 组（带证据）、上游计数差异 3 条全部写进 `coverage.missing`。
+真实案例上的实测（一层材料，`real-peerj`）：`status=success`，后向 **71** 条、前向 **13** 条、共 84 条边；自环 1 条被丢弃并记录；跨库身份合并 **21 组**（同一篇工作的 Crossref 记录与 Europe PMC 记录，作者字段一个存姓、一个存姓+首字母，靠前缀匹配与去重音合并）；上游计数差异 3 条（Crossref 31 / Europe PMC 15 vs 可获取 13）全部写进 `coverage.missing`。
 
-二层材料（`deep-peerj`，含 2 篇被引论文各自的参考文献列表）：BFS 实际走到 **depth=2**，`by_depth = {0:1, 1:91, 2:95}`，共 203 条边；`version_relation` 在预印本孪生案例上判出 `preprint_and_published`。
+二层材料（`deep-peerj`，含 2 篇被引论文各自的参考文献列表）：BFS 实际走到 **depth=2**，`by_depth = {0:1, 1:73, 2:95}`，共 185 条边，其中 99 条是二层边。关键点：**二层的边挂在被引论文名下，不冒充种子的直接后向**——早期版本把二层参考文献一律算成种子后向，导致后向虚增到 185 条，这是本版本修掉的方向语义错误。
+
+版本关系：预印本孪生案例（`10.1101/...` 与正式 DOI 并存）判出 `preprint_and_published` 并保留为 `suspected_duplicate`，不静默合并；同题不同作者/年份的诱饵保持独立。
 
 ## 已知限制
 
