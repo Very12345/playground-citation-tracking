@@ -41,6 +41,8 @@ ALIASES = {
 
 
 def paper_payload(work_id: str, record: dict, direction: str, sources: list[str], why: str) -> dict:
+    if not (record.get("title") or "").strip():
+        why = why + "; the materials give no title for this work"
     return {
         "work_id": work_id,
         "title": (record.get("title") or "")[:300],

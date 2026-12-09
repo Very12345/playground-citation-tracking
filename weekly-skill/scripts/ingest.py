@@ -164,6 +164,8 @@ def _year(value):
 
 def _add_record(work, record, locator, role, source_kind, records, roles, seed_records, forward) -> None:
     """Fold one parsed record into the corpus, keeping every source and locator."""
+    # A record with neither an identifier nor a title cannot be a node: it would create an
+    # unnamed entry ("title:") that no reviewer can resolve.
     if not work or work in ("title:", "doi:None", "doi:"):
         return
     record["work_id"] = work
@@ -340,7 +342,8 @@ def main() -> int:
                     "backward",
                     "pdf_references",
                 )
-                raw_backward.append({"parent": None, "to": work, "locator": f"{label}#ref[{entry['index']}]", "source": "pdf_references"})
+                if work not in ("title:", "doi:", "doi:None"):
+                    raw_backward.append({"parent": None, "to": work, "locator": f"{label}#ref[{entry['index']}]", "source": "pdf_references"})
 
             # A PDF whose front matter prints a DOI can supply the seed identity when
             # case.json declares none. Only used as a fallback: a declared DOI always wins.
@@ -395,7 +398,7 @@ def main() -> int:
 
         for work, record, locator, role, parent in iter_records(kind, node, label):
             add_record(work, record, locator, role, kind)
-            if role == "backward":
+            if role == "backward" and work not in ("title:", "doi:", "doi:None"):
                 raw_backward.append({"parent": parent, "to": work, "locator": locator, "source": kind})
 
     declared = C.declared_seed(case)
