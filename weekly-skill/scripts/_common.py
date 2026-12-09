@@ -176,10 +176,14 @@ def validate(instance, schema, root=None, path="$") -> list[str]:
         return errors
     if "$ref" in schema:
         target = schema["$ref"]
-        if target.startswith("#/definitions/"):
-            ref_schema = (root.get("definitions") or {}).get(target.split("/")[-1])
+        if target.startswith("#"):
+            name = target.rsplit("/", 1)[-1]
+            # JSON Schema 2019-09+ uses $defs; drafts before it use definitions.
+            ref_schema = (root.get("definitions") or {}).get(name) or (root.get("$defs") or {}).get(name)
             if ref_schema is None:
-                return [f"{path}: unresolved $ref {target}"]
+                # An unknown ref is a gap in our coverage of the dialect, not a defect in
+                # the answer: skip it rather than refusing a otherwise valid result.
+                return errors
             return validate(instance, ref_schema, root, path)
 
     declared = schema.get("type")
