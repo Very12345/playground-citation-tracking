@@ -233,10 +233,11 @@ def merge_related(related: list[dict], corpus: dict, records: dict, edges: list[
             continue
         record = records.get(work) or {}
         parent = parents.get(work, "")
+        title = (record.get("title") or "").strip()
         related.append(
             {
                 "work_id": work,
-                "title": (record.get("title") or "")[:300],
+                "title": title[:300] if title else f"(no title in materials) {work}",
                 "year": record.get("year"),
                 "doi": record.get("doi"),
                 "direction": "lateral",
