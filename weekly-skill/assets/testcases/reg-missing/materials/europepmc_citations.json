@@ -1,0 +1,19 @@
+{
+ "request": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=CITES%3A33816816_MED&format=json&pageSize=200&resultType=lite",
+ "response": {
+  "hitCount": 0,
+  "request": {
+   "cursorMark": "*",
+   "pageSize": 200,
+   "queryString": "CITES:33816816_MED",
+   "resultType": "lite",
+   "sort": "",
+   "synonym": false
+  },
+  "resultList": {
+   "result": []
+  },
+  "version": "6.9"
+ },
+ "retrieved_at": "2026-12-09T18:05:36+00:00"
+}

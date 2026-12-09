@@ -1,0 +1,558 @@
+{
+ "request": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=CITES%3A33816816_MED&format=json&pageSize=200&resultType=lite",
+ "response": {
+  "hitCount": 14,
+  "request": {
+   "cursorMark": "*",
+   "pageSize": 200,
+   "queryString": "CITES:33816816_MED",
+   "resultType": "lite",
+   "sort": "",
+   "synonym": false
+  },
+  "resultList": {
+   "result": [
+    {
+     "authorString": "Dome L, Hezemans FH, Kadri K, Wagner BJ, Webb A, Hauser TU.",
+     "citedByCount": 1,
+     "doi": "10.1371/journal.pcbi.1014481",
+     "firstIndexDate": "2026-07-15",
+     "firstPublicationDate": "2026-07-13",
+     "fullTextIdList": {
+      "fullTextId": [
+       "PMC13379104"
+      ]
+     },
+     "hasBook": "N",
+     "hasDbCrossReferences": "N",
+     "hasLabsLinks": "Y",
+     "hasPDF": "Y",
+     "hasReferences": "Y",
+     "hasSuppl": "Y",
+     "hasTMAccessionNumbers": "Y",
+     "hasTextMinedTerms": "Y",
+     "id": "42441721",
+     "inEPMC": "Y",
+     "inPMC": "Y",
+     "isOpenAccess": "Y",
+     "issue": "7",
+     "journalIssn": "1553-734x; 1553-7358; ",
+     "journalTitle": "PLoS Comput Biol",
+     "journalVolume": "22",
+     "pageInfo": "e1014481",
+     "pmcid": "PMC13379104",
+     "pmid": "42441721",
+     "pubType": "research-article; journal article",
+     "pubYear": "2026",
+     "source": "MED",
+     "title": "cpm: A python library for theory-driven modelling in computational psychiatry.",
+     "tmAccessionTypeList": {
+      "accessionType": [
+       "doi"
+      ]
+     }
+    },
+    {
+     "authorString": "Gelsleichter YA, Banzi R, Naudet F, Vinatier C, Kertész I, Varga M.",
+     "bookOrReportDetails": {
+      "publisher": "F1000Res",
+      "yearOfPublication": 2025
+     },
+     "citedByCount": 0,
+     "doi": "10.12688/f1000research.172013.1",
+     "firstIndexDate": "2025-11-19",
+     "firstPublicationDate": "2025-11-18",
+     "hasBook": "N",
+     "hasDbCrossReferences": "N",
+     "hasLabsLinks": "N",
+     "hasPDF": "N",
+     "hasReferences": "Y",
+     "hasSuppl": "N",
+     "hasTMAccessionNumbers": "N",
+     "hasTextMinedTerms": "N",
+     "id": "PPR1121334",
+     "inEPMC": "N",
+     "inPMC": "N",
+     "isOpenAccess": "N",
+     "pubType": "preprint",
+     "pubYear": "2025",
+     "source": "PPR",
+     "title": "Survey about Barriers and Solutions for Enhancing Computational Reproducibility in Scientific Research",
+     "versionNumber": 1
+    },
+    {
+     "authorString": "Liu W, He H, Chicco D.",
+     "citedByCount": 10,
+     "doi": "10.1371/journal.pcbi.1012512",
+     "firstIndexDate": "2024-10-17",
+     "firstPublicationDate": "2024-10-16",
+     "fullTextIdList": {
+      "fullTextId": [
+       "PMC11482671"
+      ]
+     },
+     "hasBook": "N",
+     "hasDbCrossReferences": "N",
+     "hasLabsLinks": "N",
+     "hasPDF": "Y",
+     "hasReferences": "Y",
+     "hasSuppl": "N",
+     "hasTMAccessionNumbers": "Y",
+     "hasTextMinedTerms": "Y",
+     "id": "39413055",
+     "inEPMC": "Y",
+     "inPMC": "Y",
+     "isOpenAccess": "Y",
+     "issue": "10",
+     "journalIssn": "1553-734x; 1553-7358; ",
+     "journalTitle": "PLoS Comput Biol",
+     "journalVolume": "20",
+     "pageInfo": "e1012512",
+     "pmcid": "PMC11482671",
+     "pmid": "39413055",
+     "pubType": "historical article; research support, non-u.s. gov't; discussion; journal article",
+     "pubYear": "2024",
+     "source": "MED",
+     "title": "Gene signatures for cancer research: A 25-year retrospective and future avenues.",
+     "tmAccessionTypeList": {
+      "accessionType": [
+       "doi"
+      ]
+     }
+    },
+    {
+     "authorString": "Gelsleichter YA, Banzi R, Naudet F, Vinatier C, Kertész I, Varga M.",
+     "citedByCount": 1,
+     "doi": "10.12688/f1000research.172013.3",
+     "firstIndexDate": "2026-09-13",
+     "firstPublicationDate": "2025-01-01",
+     "fullTextIdList": {
+      "fullTextId": [
+       "PMC13560004"
+      ]
+     },
+     "hasBook": "N",
+     "hasDbCrossReferences": "N",
+     "hasLabsLinks": "N",
+     "hasPDF": "Y",
+     "hasReferences": "Y",
+     "hasSuppl": "N",
+     "hasTMAccessionNumbers": "Y",
+     "hasTextMinedTerms": "Y",
+     "id": "42728931",
+     "inEPMC": "Y",
+     "inPMC": "Y",
+     "isOpenAccess": "Y",
+     "journalIssn": "2046-1402",
+     "journalTitle": "F1000Res",
+     "journalVolume": "14",
+     "pageInfo": "1278",
+     "pmcid": "PMC13560004",
+     "pmid": "42728931",
+     "pubType": "research-article; journal article",
+     "pubYear": "2025",
+     "source": "MED",
+     "title": "Exploratory Insights into Barriers and Open Practices for Computational Reproducibility in Scientific Research.",
+     "tmAccessionTypeList": {
+      "accessionType": [
+       "doi"
+      ]
+     }
+    },
+    {
+     "authorString": "Ellis DA, Towse J, Brown O, Cork A, Davidson BI, Devereux S, Hinds J, Ivory M, Nightingale S, Parry DA, Piwek L, Shaw H, Towse AS.",
+     "citedByCount": 3,
+     "doi": "10.3758/s13428-024-02501-5",
+     "firstIndexDate": "2024-09-26",
+     "firstPublicationDate": "2024-09-25",
+     "fullTextIdList": {
+      "fullTextId": [
+       "PMC11525395"
+      ]
+     },
+     "hasBook": "N",
+     "hasDbCrossReferences": "N",
+     "hasLabsLinks": "Y",
+     "hasPDF": "Y",
+     "hasReferences": "Y",
+     "hasSuppl": "Y",
+     "hasTMAccessionNumbers": "N",
+     "hasTextMinedTerms": "Y",
+     "id": "39322919",
+     "inEPMC": "Y",
+     "inPMC": "Y",
+     "isOpenAccess": "Y",
+     "issue": "8",
+     "journalIssn": "1554-351x; 1554-3528; ",
+     "journalTitle": "Behav Res Methods",
+     "journalVolume": "56",
+     "pageInfo": "8745-8760",
+     "pmcid": "PMC11525395",
+     "pmid": "39322919",
+     "pubType": "research-article; journal article",
+     "pubYear": "2024",
+     "source": "MED",
+     "title": "Assessing computational reproducibility in Behavior Research Methods."
+    },
+    {
+     "authorString": "Gries C, Hanson PC, O'Brien M, Servilla M, Vanderbilt K, Waide R.",
+     "citedByCount": 11,
+     "doi": "10.1002/ece3.9592",
+     "firstIndexDate": "2023-01-09",
+     "firstPublicationDate": "2023-01-06",
+     "fullTextIdList": {
+      "fullTextId": [
+       "PMC9817195"
+      ]
+     },
+     "hasBook": "N",
+     "hasDbCrossReferences": "N",
+     "hasLabsLinks": "Y",
+     "hasPDF": "Y",
+     "hasReferences": "Y",
+     "hasSuppl": "N",
+     "hasTMAccessionNumbers": "Y",
+     "hasTextMinedTerms": "Y",
+     "id": "36620398",
+     "inEPMC": "Y",
+     "inPMC": "Y",
+     "isOpenAccess": "Y",
+     "issue": "1",
+     "journalIssn": "2045-7758",
+     "journalTitle": "Ecol Evol",
+     "journalVolume": "13",
+     "pageInfo": "e9592",
+     "pmcid": "PMC9817195",
+     "pmid": "36620398",
+     "pubType": "research-article; journal article",
+     "pubYear": "2023",
+     "source": "MED",
+     "title": "The Environmental Data Initiative: Connecting the past to the future through data reuse.",
+     "tmAccessionTypeList": {
+      "accessionType": [
+       "doi"
+      ]
+     }
+    },
+    {
+     "authorString": "Carver JC, Weber N, Ram K, Gesing S, Katz DS.",
+     "citedByCount": 16,
+     "doi": "10.7717/peerj-cs.963",
+     "firstIndexDate": "2022-06-01",
+     "firstPublicationDate": "2022-05-05",
+     "fullTextIdList": {
+      "fullTextId": [
+       "PMC9138129"
+      ]
+     },
+     "hasBook": "N",
+     "hasDbCrossReferences": "N",
+     "hasLabsLinks": "Y",
+     "hasPDF": "Y",
+     "hasReferences": "Y",
+     "hasSuppl": "N",
+     "hasTMAccessionNumbers": "Y",
+     "hasTextMinedTerms": "Y",
+     "id": "35634111",
+     "inEPMC": "Y",
+     "inPMC": "Y",
+     "isOpenAccess": "Y",
+     "journalIssn": "2167-9843; 2376-5992; ",
+     "journalTitle": "PeerJ Comput Sci",
+     "journalVolume": "8",
+     "pageInfo": "e963",
+     "pmcid": "PMC9138129",
+     "pmid": "35634111",
+     "pubType": "research-article; journal article",
+     "pubYear": "2022",
+     "source": "MED",
+     "title": "A survey of the state of the practice for research software in the United States.",
+     "tmAccessionTypeList": {
+      "accessionType": [
+       "doi"
+      ]
+     }
+    },
+    {
+     "authorString": "Hunter-Zinck H, de Siqueira AF, Vásquez VN, Barnes R, Martinez CC.",
+     "citedByCount": 23,
+     "doi": "10.1371/journal.pcbi.1009481",
+     "firstIndexDate": "2021-11-27",
+     "firstPublicationDate": "2021-11-11",
+     "fullTextIdList": {
+      "fullTextId": [
+       "PMC8584773"
+      ]
+     },
+     "hasBook": "N",
+     "hasDbCrossReferences": "N",
+     "hasLabsLinks": "Y",
+     "hasPDF": "Y",
+     "hasReferences": "Y",
+     "hasSuppl": "N",
+     "hasTMAccessionNumbers": "Y",
+     "hasTextMinedTerms": "Y",
+     "id": "34762641",
+     "inEPMC": "Y",
+     "inPMC": "Y",
+     "isOpenAccess": "Y",
+     "issue": "11",
+     "journalIssn": "1553-734x; 1553-7358; ",
+     "journalTitle": "PLoS Comput Biol",
+     "journalVolume": "17",
+     "pageInfo": "e1009481",
+     "pmcid": "PMC8584773",
+     "pmid": "34762641",
+     "pubType": "research support, non-u.s. gov't; editorial; research support, n.i.h., extramural",
+     "pubYear": "2021",
+     "source": "MED",
+     "title": "Ten simple rules on writing clean and reliable open-source scientific software.",
+     "tmAccessionTypeList": {
+      "accessionType": [
+       "doi"
+      ]
+     }
+    },
+    {
+     "authorString": "Samuel S, König-Ries B.",
+     "citedByCount": 28,
+     "doi": "10.7717/peerj.11140",
+     "firstIndexDate": "2021-05-13",
+     "firstPublicationDate": "2021-04-21",
+     "fullTextIdList": {
+      "fullTextId": [
+       "PMC8067906"
+      ]
+     },
+     "hasBook": "N",
+     "hasDbCrossReferences": "N",
+     "hasLabsLinks": "Y",
+     "hasPDF": "Y",
+     "hasReferences": "Y",
+     "hasSuppl": "Y",
+     "hasTMAccessionNumbers": "Y",
+     "hasTextMinedTerms": "Y",
+     "id": "33976964",
+     "inEPMC": "Y",
+     "inPMC": "Y",
+     "isOpenAccess": "Y",
+     "journalIssn": "2167-8359",
+     "journalTitle": "PeerJ",
+     "journalVolume": "9",
+     "pageInfo": "e11140",
+     "pmcid": "PMC8067906",
+     "pmid": "33976964",
+     "pubType": "research-article; journal article",
+     "pubYear": "2021",
+     "source": "MED",
+     "title": "Understanding experiments and research practices for reproducibility: an exploratory study.",
+     "tmAccessionTypeList": {
+      "accessionType": [
+       "doi"
+      ]
+     }
+    },
+    {
+     "authorString": "Cadwallader L, Papin JA, Mac Gabhann F, Kirk R.",
+     "citedByCount": 12,
+     "doi": "10.1371/journal.pcbi.1008867",
+     "firstIndexDate": "2021-03-31",
+     "firstPublicationDate": "2021-03-30",
+     "fullTextIdList": {
+      "fullTextId": [
+       "PMC8009435"
+      ]
+     },
+     "hasBook": "N",
+     "hasDbCrossReferences": "N",
+     "hasLabsLinks": "Y",
+     "hasPDF": "Y",
+     "hasReferences": "Y",
+     "hasSuppl": "N",
+     "hasTMAccessionNumbers": "Y",
+     "hasTextMinedTerms": "Y",
+     "id": "33784294",
+     "inEPMC": "Y",
+     "inPMC": "Y",
+     "isOpenAccess": "Y",
+     "issue": "3",
+     "journalIssn": "1553-734x; 1553-7358; ",
+     "journalTitle": "PLoS Comput Biol",
+     "journalVolume": "17",
+     "pageInfo": "e1008867",
+     "pmcid": "PMC8009435",
+     "pmid": "33784294",
+     "pubType": "editorial",
+     "pubYear": "2021",
+     "source": "MED",
+     "title": "Collaborating with our community to increase code sharing.",
+     "tmAccessionTypeList": {
+      "accessionType": [
+       "doi"
+      ]
+     }
+    },
+    {
+     "authorString": "DeMasi O, Paxton A, Koy K.",
+     "citedByCount": 6,
+     "doi": "10.1371/journal.pcbi.1007695",
+     "firstIndexDate": "2020-05-12",
+     "firstPublicationDate": "2020-05-07",
+     "fullTextIdList": {
+      "fullTextId": [
+       "PMC7205211"
+      ]
+     },
+     "hasBook": "N",
+     "hasDbCrossReferences": "N",
+     "hasLabsLinks": "Y",
+     "hasPDF": "Y",
+     "hasReferences": "Y",
+     "hasSuppl": "N",
+     "hasTMAccessionNumbers": "Y",
+     "hasTextMinedTerms": "Y",
+     "id": "32379822",
+     "inEPMC": "Y",
+     "inPMC": "Y",
+     "isOpenAccess": "Y",
+     "issue": "5",
+     "journalIssn": "1553-734x; 1553-7358; ",
+     "journalTitle": "PLoS Comput Biol",
+     "journalVolume": "16",
+     "pageInfo": "e1007695",
+     "pmcid": "PMC7205211",
+     "pmid": "32379822",
+     "pubType": "research-article; journal article",
+     "pubYear": "2020",
+     "source": "MED",
+     "title": "Ad hoc efforts for advancing data science education.",
+     "tmAccessionTypeList": {
+      "accessionType": [
+       "doi"
+      ]
+     }
+    },
+    {
+     "authorString": "Butt BH, Rafi M, Sabih M.",
+     "citedByCount": 0,
+     "doi": "10.7717/peerj-cs.421",
+     "firstIndexDate": "2021-04-06",
+     "firstPublicationDate": "2021-03-10",
+     "fullTextIdList": {
+      "fullTextId": [
+       "PMC7959659"
+      ]
+     },
+     "hasBook": "N",
+     "hasDbCrossReferences": "N",
+     "hasLabsLinks": "Y",
+     "hasPDF": "Y",
+     "hasReferences": "Y",
+     "hasSuppl": "Y",
+     "hasTMAccessionNumbers": "Y",
+     "hasTextMinedTerms": "Y",
+     "id": "33817056",
+     "inEPMC": "Y",
+     "inPMC": "Y",
+     "isOpenAccess": "Y",
+     "journalIssn": "2167-9843; 2376-5992; ",
+     "journalTitle": "PeerJ Comput Sci",
+     "journalVolume": "7",
+     "pageInfo": "e421",
+     "pmcid": "PMC7959659",
+     "pmid": "33817056",
+     "pubType": "research-article; journal article",
+     "pubYear": "2021",
+     "source": "MED",
+     "title": "A systematic metadata harvesting workflow for analysing scientific networks.",
+     "tmAccessionTypeList": {
+      "accessionType": [
+       "doi"
+      ]
+     }
+    },
+    {
+     "authorString": "Celi LA, Citi L, Ghassemi M, Pollard TJ.",
+     "citedByCount": 25,
+     "doi": "10.1371/journal.pone.0210232",
+     "firstIndexDate": "2019-01-16",
+     "firstPublicationDate": "2019-01-15",
+     "fullTextIdList": {
+      "fullTextId": [
+       "PMC6333339"
+      ]
+     },
+     "hasBook": "N",
+     "hasDbCrossReferences": "N",
+     "hasLabsLinks": "Y",
+     "hasPDF": "Y",
+     "hasReferences": "Y",
+     "hasSuppl": "N",
+     "hasTMAccessionNumbers": "Y",
+     "hasTextMinedTerms": "Y",
+     "id": "30645625",
+     "inEPMC": "Y",
+     "inPMC": "Y",
+     "isOpenAccess": "Y",
+     "issue": "1",
+     "journalIssn": "1932-6203",
+     "journalTitle": "PLoS One",
+     "journalVolume": "14",
+     "pageInfo": "e0210232",
+     "pmcid": "PMC6333339",
+     "pmid": "30645625",
+     "pubType": "research support, non-u.s. gov't; review-article; review; journal article; research support, n.i.h., extramural",
+     "pubYear": "2019",
+     "source": "MED",
+     "title": "The PLOS ONE collection on machine learning in health and biomedicine: Towards open code and open data.",
+     "tmAccessionTypeList": {
+      "accessionType": [
+       "doi"
+      ]
+     }
+    },
+    {
+     "authorString": "AlNoamany Y, Borghi JA.",
+     "citedByCount": 15,
+     "doi": "10.7717/peerj-cs.163",
+     "firstIndexDate": "2021-04-06",
+     "firstPublicationDate": "2018-09-17",
+     "fullTextIdList": {
+      "fullTextId": [
+       "PMC7924683"
+      ]
+     },
+     "hasBook": "N",
+     "hasDbCrossReferences": "N",
+     "hasLabsLinks": "Y",
+     "hasPDF": "Y",
+     "hasReferences": "Y",
+     "hasSuppl": "Y",
+     "hasTMAccessionNumbers": "Y",
+     "hasTextMinedTerms": "Y",
+     "id": "33816816",
+     "inEPMC": "Y",
+     "inPMC": "Y",
+     "isOpenAccess": "Y",
+     "journalIssn": "2167-9843; 2376-5992; ",
+     "journalTitle": "PeerJ Comput Sci",
+     "journalVolume": "4",
+     "pageInfo": "e163",
+     "pmcid": "PMC7924683",
+     "pmid": "33816816",
+     "pubType": "research-article; journal article",
+     "pubYear": "2018",
+     "source": "MED",
+     "title": "Towards computational reproducibility: researcher perspectives on the use and sharing of software.",
+     "tmAccessionTypeList": {
+      "accessionType": [
+       "doi"
+      ]
+     }
+    }
+   ]
+  },
+  "version": "6.9"
+ },
+ "retrieved_at": "2026-12-09T18:05:36+00:00"
+}

@@ -1,0 +1,140 @@
+{
+ "backward": [
+  {
+   "direction": "backward",
+   "doi": null,
+   "sources": [
+    "crossref_work"
+   ],
+   "title": "Unstructured legacy citation without a DOI",
+   "why": "listed in the seed reference list (materials\\mini.json#/work/reference/2)",
+   "work_id": "title:unstructured legacy citation without a doi",
+   "year": 1998
+  },
+  {
+   "direction": "backward",
+   "doi": "10.5555/example.method.2015",
+   "sources": [
+    "crossref_work"
+   ],
+   "title": "The original widget method",
+   "why": "listed in the seed reference list (materials\\mini.json#/work/reference/0)",
+   "work_id": "doi:10.5555/example.method.2015",
+   "year": 2015
+  },
+  {
+   "direction": "backward",
+   "doi": "10.5555/example.dataset.2017",
+   "sources": [
+    "crossref_work"
+   ],
+   "title": "A benchmark dataset for widgets",
+   "why": "listed in the seed reference list (materials\\mini.json#/work/reference/1)",
+   "work_id": "doi:10.5555/example.dataset.2017",
+   "year": 2017
+  }
+ ],
+ "case_id": "example-mini-001",
+ "coverage": {
+  "backward_total": 3,
+  "forward_total": 2,
+  "missing": [],
+  "sources": [
+   "crossref_work",
+   "europepmc_results"
+  ]
+ },
+ "edges": [
+  {
+   "direction": "backward",
+   "evidence": "materials\\mini.json#/work/reference/1",
+   "from": "doi:10.5555/example.seed",
+   "relation": "cites",
+   "sources": [
+    "crossref_work"
+   ],
+   "to": "doi:10.5555/example.dataset.2017"
+  },
+  {
+   "direction": "backward",
+   "evidence": "materials\\mini.json#/work/reference/0",
+   "from": "doi:10.5555/example.seed",
+   "relation": "cites",
+   "sources": [
+    "crossref_work"
+   ],
+   "to": "doi:10.5555/example.method.2015"
+  },
+  {
+   "direction": "backward",
+   "evidence": "materials\\mini.json#/work/reference/2",
+   "from": "doi:10.5555/example.seed",
+   "relation": "cites",
+   "sources": [
+    "crossref_work"
+   ],
+   "to": "title:unstructured legacy citation without a doi"
+  },
+  {
+   "direction": "forward",
+   "evidence": "materials\\mini_citations.json#/response/resultList/result/1",
+   "from": "doi:10.5555/example.critique.2023",
+   "relation": "cites",
+   "sources": [
+    "europepmc_results"
+   ],
+   "to": "doi:10.5555/example.seed"
+  },
+  {
+   "direction": "forward",
+   "evidence": "materials\\mini_citations.json#/response/resultList/result/0",
+   "from": "doi:10.5555/example.followup.2022",
+   "relation": "cites",
+   "sources": [
+    "europepmc_results"
+   ],
+   "to": "doi:10.5555/example.seed"
+  }
+ ],
+ "forward": [
+  {
+   "direction": "forward",
+   "doi": "10.5555/example.critique.2023",
+   "sources": [
+    "europepmc_results"
+   ],
+   "title": "A critical re-evaluation of widget benchmarks",
+   "why": "cites the seed (materials\\mini_citations.json#/response/resultList/result/1)",
+   "work_id": "doi:10.5555/example.critique.2023",
+   "year": 2023
+  },
+  {
+   "direction": "forward",
+   "doi": "10.5555/example.followup.2022",
+   "sources": [
+    "europepmc_results"
+   ],
+   "title": "Improving widget methods in production",
+   "why": "cites the seed (materials\\mini_citations.json#/response/resultList/result/0)",
+   "work_id": "doi:10.5555/example.followup.2022",
+   "year": 2022
+  }
+ ],
+ "related": [],
+ "seed": {
+  "doi": "10.5555/example.seed",
+  "pmid": "",
+  "resolved": true,
+  "title": "A synthetic seed paper on widget methods"
+ },
+ "seed_candidates": [
+  {
+   "confidence": 1.0,
+   "conflict": "",
+   "title": "A synthetic seed paper on widget methods",
+   "work_id": "doi:10.5555/example.seed"
+  }
+ ],
+ "status": "success",
+ "uncertainty": "lateral/method-related links need shared reference evidence from a second record layer; none is present in these materials, so no lateral edge is asserted"
+}

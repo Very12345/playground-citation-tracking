@@ -1,0 +1,272 @@
+#!/usr/bin/env python3
+"""Stage 2 - normalise directions, merge identities, and build the citation graph.
+
+Deterministic work only: no network, no judgement about relevance. Every edge keeps its
+locator so a reviewer can open the exact byte range that asserted it.
+
+Outputs ``<work>/graph.json`` and ``<work>/edges.csv``.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import os
+import sys
+from collections import defaultdict
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import _common as C  # noqa: E402
+
+
+def build_entities(records: dict) -> tuple[dict, list[dict], list[str]]:
+    """Cluster records into entities. Weak evidence stays 'suspected', never merged away."""
+    clusters: list[dict] = []
+    by_doi: dict[str, dict] = {}
+    by_title: dict[str, list[dict]] = defaultdict(list)
+
+    for work_id, record in sorted(records.items()):
+        doi = record.get("doi")
+        tkey = C.title_key(record.get("title") or "")
+        target = None
+        if doi and doi in by_doi:
+            target = by_doi[doi]
+        elif tkey:
+            for candidate in by_title[tkey]:
+                same_author = candidate["author"] and record.get("authors") and candidate["author"] == record["authors"]
+                year_a, year_b = candidate["year"], record.get("year")
+                close_year = not year_a or not year_b or abs(year_a - year_b) <= 1
+                if same_author and close_year:
+                    target = candidate
+                    break
+        if target is None:
+            target = {"entity_id": None, "members": [], "author": record.get("authors") or "", "year": record.get("year")}
+            clusters.append(target)
+        target["members"].append(work_id)
+        if doi and doi not in by_doi:
+            by_doi[doi] = target
+        if tkey:
+            by_title[tkey].append(target)
+
+    entity_of: dict[str, str] = {}
+    notes: list[str] = []
+    for index, cluster in enumerate(sorted(clusters, key=lambda item: sorted(item["members"])[0])):
+        members = sorted(set(cluster["members"]))
+        primary = members[0]
+        entity_id = primary
+        entity_of.update({member: entity_id for member in members})
+        cluster["entity_id"] = entity_id
+        if len(members) > 1:
+            dois = {records[member].get("doi") for member in members if records[member].get("doi")}
+            strong = len(dois) <= 1
+            cluster["merge_confidence"] = "merged" if strong else "suspected_duplicate"
+            cluster["merge_evidence"] = sorted(
+                f"{member} doi={records[member].get('doi')} year={records[member].get('year')}" for member in members
+            )
+            if not strong:
+                notes.append(f"{entity_id}: {len(dois)} distinct DOIs share a title; kept as suspected duplicate")
+    return entity_of, [c for c in clusters if len(c["members"]) > 1], notes
+
+
+def collect_edges(corpus: dict, entity_of: dict) -> tuple[list[dict], list[dict]]:
+    """Deduplicate edges by (from,to,direction) and fold sources into one record."""
+    kept: dict[tuple, dict] = {}
+    dropped: list[dict] = []
+
+    def add(edge: dict) -> None:
+        source = edge["from"]
+        target = edge["to"]
+        if source == target:
+            dropped.append({**edge, "drop_reason": "self_edge"})
+            return
+        key = (source, target, edge["direction"])
+        if key in kept:
+            existing = kept[key]
+            existing["sources"] = sorted(set(existing["sources"]) | set(edge["sources"]))
+            existing["locators"] = sorted(set(existing["locators"]) | {edge["locator"]})
+            return
+        kept[key] = {
+            "from": source,
+            "to": target,
+            "relation": edge["relation"],
+            "direction": edge["direction"],
+            "sources": sorted(set(edge["sources"])),
+            "locators": [edge["locator"]],
+        }
+
+    for edge in corpus.get("backward_edges") or []:
+        add({**edge, "from": entity_of.get(edge["from"], edge["from"]), "to": entity_of.get(edge["to"], edge["to"])})
+    for edge in corpus.get("forward_edges") or []:
+        add({**edge, "from": entity_of.get(edge["from"], edge["from"]), "to": entity_of.get(edge["to"], edge["to"])})
+
+    # Direction conflicts: the same unordered pair claimed in both directions.
+    pairs: dict[tuple, list[dict]] = defaultdict(list)
+    for edge in kept.values():
+        pairs[tuple(sorted((edge["from"], edge["to"])))].append(edge)
+
+    final: list[dict] = []
+    for pair, edges in pairs.items():
+        if len({edge["direction"] for edge in edges}) > 1:
+            edges.sort(key=lambda edge: (-len(edge["sources"]), edge["direction"]))
+            winner = edges[0]
+            winner["direction_verified"] = False
+            winner["conflict"] = "both_directions_claimed"
+            for loser in edges[1:]:
+                dropped.append({**loser, "drop_reason": "direction_conflict"})
+            final.append(winner)
+        else:
+            for edge in edges:
+                edge["direction_verified"] = True
+                final.append(edge)
+    final.sort(key=lambda edge: (edge["direction"], edge["from"], edge["to"]))
+    return final, dropped
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--input")
+    parser.add_argument("--work")
+    parser.add_argument("--output")
+    parser.add_argument("--depth", type=int, default=1, help="citation layers to traverse")
+    parser.add_argument("--max-per-layer", type=int, default=40)
+    args = parser.parse_args()
+    paths = C.resolve_paths(args)
+    corpus_path = os.path.join(paths["work"], "corpus.json")
+    if not os.path.isfile(corpus_path):
+        C.die("NO_CORPUS", "run ingest.py first")
+    corpus = C.read_json(corpus_path)
+    records = corpus.get("records") or {}
+
+    if not corpus.get("seed"):
+        C.write_json(os.path.join(paths["work"], "graph.json"), {"seed": None, "nodes": [], "edges": [], "conflicts": []})
+        C.emit_status("error", code="SEED_UNRESOLVED", hint="ingest.py found no seed; refusing to invent one")
+        return 2
+
+    entity_of, duplicate_clusters, merge_notes = build_entities(records)
+    edges, dropped = collect_edges(corpus, entity_of)
+
+    seed_id = entity_of.get(corpus["seed"]["work_id"], corpus["seed"]["work_id"])
+    backward = [edge for edge in edges if edge["direction"] == "backward"]
+    forward = [edge for edge in edges if edge["direction"] == "forward"]
+
+    depth_reached = 1
+    depth_note = ""
+    if args.depth > 1:
+        depth_note = (
+            "materials contain only first-layer citation records, so no verified second-layer edge exists; "
+            "depth stayed at 1 rather than inventing intermediate hops"
+        )
+
+    nodes: dict[str, dict] = {}
+    for edge in edges:
+        for side in ("from", "to"):
+            work = edge[side]
+            record = records.get(work) or {}
+            nodes.setdefault(
+                work,
+                {
+                    "work_id": work,
+                    "title": (record.get("title") or "")[:300],
+                    "year": record.get("year"),
+                    "doi": record.get("doi"),
+                    "sources": record.get("sources") or [],
+                    "locators": record.get("locators") or [],
+                },
+            )
+
+    # Missing-record accounting: an empty direction is a statement about the materials,
+    # never a claim that no such work exists.
+    declared = corpus.get("declared_counts") or {}
+    missing: list[str] = []
+    if not backward:
+        missing.append("no backward (reference) records in the materials; method provenance cannot be traced from here")
+    if not forward:
+        missing.append(
+            "no forward (citing) records in the materials: this reflects source coverage, not proof that nothing cites the seed"
+        )
+    for key, label in (
+        ("crossref_is_referenced_by_count", "Crossref is-referenced-by-count"),
+        ("europepmc_cited_by_count", "Europe PMC citedByCount"),
+    ):
+        upstream = declared.get(key)
+        if isinstance(upstream, int) and upstream > len(forward):
+            missing.append(f"{label}={upstream} upstream, but only {len(forward)} citing record(s) are retrievable from these materials")
+    if isinstance(declared.get("europepmc_citation_hits"), int) and declared["europepmc_citation_hits"] > len(forward):
+        missing.append(
+            f"Europe PMC CITES query reported hitCount={declared['europepmc_citation_hits']} but {len(forward)} record(s) were retained"
+        )
+
+    graph = {
+        "case_id": corpus.get("case_id"),
+        "seed": {
+            "work_id": seed_id,
+            "declared": corpus.get("declared_seed"),
+            "candidates": corpus.get("seed_candidates") or [],
+            "ambiguous": len([c for c in (corpus.get("seed_candidates") or []) if c.get("conflict")]) > 0,
+        },
+        "nodes": sorted(nodes.values(), key=lambda node: node["work_id"]),
+        "edges": edges,
+        "dropped_edges": dropped,
+        "identity": {"duplicate_clusters": duplicate_clusters, "notes": merge_notes},
+        "related": [],
+        "related_note": (
+            "lateral/method-related links need shared reference evidence from a second record layer; "
+            "none is present in these materials, so no lateral edge is asserted"
+        ),
+        "depth": {"requested": args.depth, "reached": depth_reached, "note": depth_note},
+        "coverage": {
+            "backward": len(backward),
+            "forward": len(forward),
+            "max_per_layer": args.max_per_layer,
+            "truncated": max(0, len(backward) - args.max_per_layer),
+            "missing": missing,
+            "declared_counts": declared,
+        },
+        "conflicts": [edge for edge in edges if not edge.get("direction_verified", True)],
+    }
+    C.write_json(os.path.join(paths["work"], "graph.json"), graph)
+
+    csv_path = os.path.join(paths["work"], "edges.csv")
+    with open(csv_path, "w", encoding="utf-8", newline="") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(["from", "to", "relation", "direction", "direction_verified", "sources", "locators"])
+        for edge in edges:
+            writer.writerow(
+                [
+                    edge["from"],
+                    edge["to"],
+                    edge["relation"],
+                    edge["direction"],
+                    "yes" if edge.get("direction_verified", True) else "CONFLICT",
+                    ";".join(edge["sources"]),
+                    ";".join(edge["locators"]),
+                ]
+            )
+
+    state = "ok"
+    code = None
+    if graph["conflicts"]:
+        state, code = "partial", "DIRECTION_CONFLICT"
+    elif dropped:
+        state, code = "partial", "EDGES_DROPPED"
+    elif depth_note:
+        state, code = "partial", "DEPTH_LIMITED"
+
+    C.emit_status(
+        state,
+        next_command=C.next_command("emit.py", work=paths["work"], output=paths["output"]),
+        code=code,
+        hint=(f"{len(graph['conflicts'])} direction conflict(s)" if graph["conflicts"] else depth_note or None),
+        nodes=len(nodes),
+        edges=len(edges),
+        dropped=len(dropped),
+        merged=len(duplicate_clusters),
+    )
+    print(f"SUMMARY seed={seed_id} backward={len(backward)} forward={len(forward)}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

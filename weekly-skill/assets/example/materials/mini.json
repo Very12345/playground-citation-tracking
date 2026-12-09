@@ -1,0 +1,44 @@
+{
+ "work": {
+  "DOI": "10.5555/example.seed",
+  "title": [
+   "A synthetic seed paper on widget methods"
+  ],
+  "issued": {
+   "date-parts": [
+    [
+     2020
+    ]
+   ]
+  },
+  "author": [
+   {
+    "family": "Example",
+    "given": "A"
+   }
+  ],
+  "is-referenced-by-count": 2,
+  "reference": [
+   {
+    "key": "ref-1",
+    "DOI": "10.5555/example.method.2015",
+    "article-title": "The original widget method",
+    "author": "Method M",
+    "year": "2015"
+   },
+   {
+    "key": "ref-2",
+    "DOI": "10.5555/example.dataset.2017",
+    "article-title": "A benchmark dataset for widgets",
+    "author": "Data D",
+    "year": "2017"
+   },
+   {
+    "key": "ref-3",
+    "article-title": "Unstructured legacy citation without a DOI",
+    "author": "Legacy L",
+    "year": "1998"
+   }
+  ]
+ }
+}

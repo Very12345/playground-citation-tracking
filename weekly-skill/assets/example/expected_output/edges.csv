@@ -1,0 +1,6 @@
+from,to,relation,direction,direction_verified,sources,locators
+doi:10.5555/example.seed,doi:10.5555/example.dataset.2017,cites,backward,yes,crossref_work,materials\mini.json#/work/reference/1
+doi:10.5555/example.seed,doi:10.5555/example.method.2015,cites,backward,yes,crossref_work,materials\mini.json#/work/reference/0
+doi:10.5555/example.seed,title:unstructured legacy citation without a doi,cites,backward,yes,crossref_work,materials\mini.json#/work/reference/2
+doi:10.5555/example.critique.2023,doi:10.5555/example.seed,cites,forward,yes,europepmc_results,materials\mini_citations.json#/response/resultList/result/1
+doi:10.5555/example.followup.2022,doi:10.5555/example.seed,cites,forward,yes,europepmc_results,materials\mini_citations.json#/response/resultList/result/0

@@ -1,0 +1,317 @@
+#!/usr/bin/env python3
+"""Stage 3 - render ``result.json`` against the case's own output contract.
+
+The contract is authoritative and is never assumed: property names, required lists,
+enums and ``additionalProperties`` are read from ``case.json`` at run time. When a
+contract names a field we do not produce, the field is filled with a type-correct empty
+value and the gap is recorded instead of being hidden.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import _common as C  # noqa: E402
+
+ALIASES = {
+    "citations": "forward",
+    "citing": "forward",
+    "citing_works": "forward",
+    "cited_by": "forward",
+    "forward_citations": "forward",
+    "references": "backward",
+    "referenced_works": "backward",
+    "backward_references": "backward",
+    "seed_paper": "seed",
+    "related_works": "related",
+    "related_papers": "related",
+    "citation_edges": "edges",
+    "graph": "edges",
+    "status_note": "uncertainty",
+    "notes": "uncertainty",
+    "errors": "uncertainty",
+}
+
+
+def paper_payload(work_id: str, record: dict, direction: str, sources: list[str], why: str) -> dict:
+    return {
+        "work_id": work_id,
+        "title": (record.get("title") or "")[:300],
+        "year": record.get("year"),
+        "doi": record.get("doi"),
+        "direction": direction,
+        "sources": sources,
+        "why": why,
+    }
+
+
+def build_canonical(corpus: dict, graph: dict) -> dict:
+    records = corpus.get("records") or {}
+    seed = graph.get("seed") or {}
+    seed_id = seed.get("work_id")
+
+    backward, forward = [], []
+    for edge in graph.get("edges") or []:
+        if edge["direction"] == "backward" and edge["from"] == seed_id:
+            backward.append(paper_payload(edge["to"], records.get(edge["to"]) or {}, "backward",
+                                          edge["sources"], "listed in the seed reference list (" + edge["locators"][0] + ")"))
+        elif edge["direction"] == "forward" and edge["to"] == seed_id:
+            forward.append(paper_payload(edge["from"], records.get(edge["from"]) or {}, "forward",
+                                         edge["sources"], "cites the seed (" + edge["locators"][0] + ")"))
+
+    backward.sort(key=lambda item: (item["year"] is None, item["year"] or 0, item["work_id"]))
+    forward.sort(key=lambda item: (item["year"] is None, -(item["year"] or 0), item["work_id"]))
+
+    seed_record = records.get(seed_id) or {}
+    coverage = {
+        "backward_total": len(backward),
+        "forward_total": len(forward),
+        "sources": sorted({source for edge in graph.get("edges") or [] for source in edge["sources"]}),
+        "missing": (graph.get("coverage") or {}).get("missing") or [],
+    }
+    conflicts = graph.get("conflicts") or []
+    duplicates = (graph.get("identity") or {}).get("duplicate_clusters") or []
+    suspected = [cluster for cluster in duplicates if cluster.get("merge_confidence") != "merged"]
+    missing = coverage["missing"]
+    notes: list[str] = []
+    if missing:
+        notes.extend(missing)
+    if conflicts:
+        notes.append(f"{len(conflicts)} edge(s) carry contradictory direction claims; both sources are recorded.")
+    if duplicates:
+        merged = len(duplicates) - len(suspected)
+        if merged:
+            notes.append(f"{merged} identity cluster(s) merged on matched DOI/title+author+year with recorded evidence.")
+        if suspected:
+            notes.append(f"{len(suspected)} cluster(s) share a title but differ in DOI; kept as suspected duplicates, not merged.")
+    depth = graph.get("depth") or {}
+    if depth.get("note"):
+        notes.append(depth["note"])
+    if graph.get("related_note"):
+        notes.append(graph["related_note"])
+    if corpus.get("unparsed"):
+        notes.append("unparsed materials: " + ", ".join(corpus["unparsed"]))
+
+    suspected = [cluster for cluster in duplicates if cluster.get("merge_confidence") != "merged"]
+    status = "success"
+    if not seed_id or conflicts or suspected or not forward or not backward or depth.get("reached", 1) < depth.get("requested", 1):
+        status = "partial"
+
+    return {
+        "case_id": corpus.get("case_id"),
+        "status": status,
+        "seed": {
+            "doi": seed_record.get("doi") or (seed.get("declared") or {}).get("doi") or "",
+            "title": (seed_record.get("title") or (seed.get("declared") or {}).get("title") or "")[:300],
+            "resolved": bool(seed_id),
+            "pmid": str(seed_record.get("pmid") or (seed.get("declared") or {}).get("pmid") or ""),
+        },
+        "seed_candidates": seed.get("candidates") or [],
+        "backward": backward,
+        "forward": forward,
+        "related": graph.get("related") or [],
+        "edges": [
+            {
+                "from": edge["from"],
+                "to": edge["to"],
+                "relation": edge["relation"],
+                "direction": edge["direction"],
+                "sources": edge["sources"],
+                "evidence": edge["locators"][0],
+            }
+            for edge in graph.get("edges") or []
+        ],
+        "coverage": coverage,
+        "uncertainty": " ".join(notes) if notes else "First-layer coverage only; lateral links need additional records.",
+    }
+
+
+def coerce(value, schema, root):
+    """Best-effort type repair so a valid value is never dropped for a cosmetic mismatch."""
+    declared = schema.get("type")
+    if declared == "string" and not isinstance(value, str):
+        return json.dumps(value, ensure_ascii=False) if isinstance(value, (list, dict)) else str(value)
+    if declared == "array" and not isinstance(value, list):
+        return [value]
+    if declared == "object" and not isinstance(value, dict):
+        return {"value": value}
+    if declared in ("integer", "number") and isinstance(value, str):
+        try:
+            return int(value) if declared == "integer" else float(value)
+        except ValueError:
+            return 0
+    if "$ref" in schema:
+        target = (root.get("definitions") or {}).get(schema["$ref"].split("/")[-1])
+        if target:
+            return coerce(value, target, root)
+    return value
+
+
+def empty_for(schema, root):
+    if "$ref" in schema:
+        schema = (root.get("definitions") or {}).get(schema["$ref"].split("/")[-1]) or schema
+    declared = schema.get("type")
+    if "enum" in schema and schema["enum"]:
+        return schema["enum"][0]
+    return {"string": "", "array": [], "object": {}, "integer": 0, "number": 0, "boolean": False}.get(declared, None)
+
+
+def render(canonical: dict, contract: dict) -> tuple[dict, list[str]]:
+    root = contract
+    properties = contract.get("properties") or {}
+    strict = contract.get("additionalProperties") is False
+    gaps: list[str] = []
+
+    payload: dict = {}
+    for name, schema in properties.items():
+        if name in canonical:
+            payload[name] = canonical[name]
+        elif name in ALIASES and ALIASES[name] in canonical:
+            payload[name] = canonical[ALIASES[name]]
+        elif name in ("errors", "warnings"):
+            payload[name] = []
+            gaps.append(f"{name}: no source of truth; emitted as empty list")
+        else:
+            payload[name] = empty_for(schema, root)
+            gaps.append(f"{name}: not produced by this run; emitted as type-correct empty value")
+        payload[name] = coerce(payload[name], schema, root)
+
+    for name in contract.get("required") or []:
+        if name not in payload:
+            payload[name] = empty_for(properties.get(name, {}) or {}, root)
+            gaps.append(f"{name}: required but unknown; emitted as empty value")
+
+    if not strict:
+        # Loose contracts tolerate extra keys; keep the machine-readable spine visible.
+        payload.setdefault("_meta", {})
+
+    if strict:
+        for name in list(payload):
+            if name not in properties:
+                payload.pop(name)
+    return payload, gaps
+
+
+def report_markdown(payload: dict, graph: dict) -> str:
+    seed = payload.get("seed") or {}
+    backward = payload.get("backward") or []
+    forward = payload.get("forward") or []
+    related = payload.get("related") or []
+    lines = [
+        f"# 引文追踪报告 {payload.get('case_id')}",
+        "",
+        f"- 状态：{payload.get('status')}",
+        f"- 种子：{seed.get('title', '')}  DOI={seed.get('doi', '')}  resolved={seed.get('resolved')}",
+        f"- 后向（种子引用）：{len(backward)} 条",
+        f"- 前向（引用种子）：{len(forward)} 条",
+        f"- 仅方法关联（非引用边）：{len(related)} 条",
+        f"- 边总数：{len(payload.get('edges') or [])}",
+        "",
+        "## 后向文献（方法/数据出处）",
+        "",
+    ]
+    for item in backward[:20]:
+        lines.append(f"- [{item.get('year')}] {item.get('title')} — `{item.get('work_id')}` ({', '.join(item.get('sources') or [])})")
+    lines += ["", "## 前向文献（后续工作）", ""]
+    for item in forward[:20]:
+        lines.append(f"- [{item.get('year')}] {item.get('title')} — `{item.get('work_id')}` ({', '.join(item.get('sources') or [])})")
+    if related:
+        lines += ["", "## 仅方法关联（不画成引用边）", ""]
+        for item in related[:20]:
+            lines.append(f"- {item.get('title')} — 证据：{item.get('why')}")
+    else:
+        lines += ["", "## 仅方法关联（不画成引用边）", "", "- 本次材料中没有可核验的共同证据，故未声明任何关联边。"]
+    lines += ["", "## 不确定性", "", payload.get("uncertainty") or "无", ""]
+    return "\n".join(lines)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--input")
+    parser.add_argument("--work")
+    parser.add_argument("--output")
+    args = parser.parse_args()
+    paths = C.resolve_paths(args)
+    C.ensure_dir(paths["output"])
+
+    case, contract, problems = C.load_case(paths["input"])
+    if case is None:
+        C.die("NO_INPUT", "case.json is required to know the output contract")
+    if contract is None:
+        C.die("CONTRACT_MISSING", "case.json has no recognisable output contract; see references/CONTRACT.md", 2)
+
+    corpus_path = os.path.join(paths["work"], "corpus.json")
+    graph_path = os.path.join(paths["work"], "graph.json")
+    if not (os.path.isfile(corpus_path) and os.path.isfile(graph_path)):
+        C.die("NO_GRAPH", "run ingest.py then expand.py first")
+
+    corpus = C.read_json(corpus_path)
+    graph = C.read_json(graph_path)
+    canonical = build_canonical(corpus, graph)
+    payload, gaps = render(canonical, contract)
+
+    errors = C.validate(payload, contract)
+    result_path = os.path.join(paths["output"], "result.json")
+    C.write_json(result_path, payload)
+
+    audit = {
+        "case_id": canonical.get("case_id"),
+        "contract_required": contract.get("required") or [],
+        "contract_properties": sorted((contract.get("properties") or {}).keys()),
+        "strict": contract.get("additionalProperties") is False,
+        "rendered_keys": sorted(payload.keys()),
+        "validation_errors": errors,
+        "gaps": gaps,
+        "edges": len(canonical.get("edges") or []),
+        "locators_referenced": sorted({edge["evidence"] for edge in canonical.get("edges") or []}),
+    }
+    C.write_json(os.path.join(paths["work"], "audit.json"), audit)
+    C.write_text(os.path.join(paths["output"], "REPORT.md"), report_markdown(payload, graph))
+
+    # Deliver the reviewer-facing tables next to result.json so nothing needs /app/work.
+    edges_csv = os.path.join(paths["work"], "edges.csv")
+    if os.path.isfile(edges_csv):
+        with open(edges_csv, encoding="utf-8") as source:
+            C.write_text(os.path.join(paths["output"], "edges.csv"), source.read())
+    node_rows = ["work_id,title,year,doi,sources"]
+    for node in graph.get("nodes") or []:
+        node_rows.append(
+            ",".join(
+                [
+                    node.get("work_id", ""),
+                    '"' + (node.get("title") or "").replace('"', "'") + '"',
+                    str(node.get("year") or ""),
+                    node.get("doi") or "",
+                    ";".join(node.get("sources") or []),
+                ]
+            )
+        )
+    C.write_text(os.path.join(paths["output"], "nodes.csv"), "\n".join(node_rows) + "\n")
+    C.write_json(os.path.join(paths["output"], "coverage.json"), canonical.get("coverage") or {})
+    C.write_json(os.path.join(paths["output"], "audit.json"), audit)
+
+    if errors:
+        C.emit_status("error", code="CONTRACT_INVALID", hint=errors[0][:160])
+        return 2
+
+    state = "ok" if not gaps else "partial"
+    C.emit_status(
+        state,
+        next_command=C.next_command("selfcheck.py", input=paths["input"], output=paths["output"]),
+        code=("CONTRACT_GAPS" if gaps else None),
+        hint=(f"{len(gaps)} contract field(s) unfilled" if gaps else None),
+        keys=len(payload),
+        edges=len(canonical.get("edges") or []),
+        bytes=os.path.getsize(result_path),
+    )
+    print(f"SUMMARY result={result_path} status={payload.get('status')}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

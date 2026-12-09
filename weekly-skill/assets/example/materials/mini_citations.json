@@ -1,0 +1,27 @@
+{
+ "response": {
+  "hitCount": 2,
+  "resultList": {
+   "result": [
+    {
+     "id": "90000001",
+     "source": "MED",
+     "doi": "10.5555/example.followup.2022",
+     "title": "Improving widget methods in production",
+     "authorString": "Follow F",
+     "pubYear": "2022",
+     "citedByCount": 4
+    },
+    {
+     "id": "90000002",
+     "source": "MED",
+     "doi": "10.5555/example.critique.2023",
+     "title": "A critical re-evaluation of widget benchmarks",
+     "authorString": "Critic C",
+     "pubYear": "2023",
+     "citedByCount": 1
+    }
+   ]
+  }
+ }
+}

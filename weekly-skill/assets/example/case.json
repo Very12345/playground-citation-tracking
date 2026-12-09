@@ -1,0 +1,238 @@
+{
+ "case_id": "example-mini-001",
+ "task": "示例案例（合成数据，非真实文献）：从种子出发做一跳前后向追踪，严格按 output_contract 出件。",
+ "seed": {
+  "doi": "10.5555/example.seed",
+  "title": "A synthetic seed paper on widget methods",
+  "year": 2020
+ },
+ "materials": [
+  "materials/mini.json",
+  "materials/mini_citations.json"
+ ],
+ "output_contract": {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+   "case_id",
+   "status",
+   "seed",
+   "seed_candidates",
+   "backward",
+   "forward",
+   "related",
+   "edges",
+   "coverage",
+   "uncertainty"
+  ],
+  "properties": {
+   "case_id": {
+    "type": "string"
+   },
+   "status": {
+    "type": "string",
+    "enum": [
+     "success",
+     "partial",
+     "failed"
+    ]
+   },
+   "seed": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "doi",
+     "title",
+     "resolved"
+    ],
+    "properties": {
+     "doi": {
+      "type": "string"
+     },
+     "title": {
+      "type": "string"
+     },
+     "resolved": {
+      "type": "boolean"
+     },
+     "pmid": {
+      "type": "string"
+     }
+    }
+   },
+   "seed_candidates": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "work_id",
+      "confidence"
+     ],
+     "properties": {
+      "work_id": {
+       "type": "string"
+      },
+      "title": {
+       "type": "string"
+      },
+      "confidence": {
+       "type": "number"
+      },
+      "conflict": {
+       "type": "string"
+      }
+     }
+    }
+   },
+   "backward": {
+    "type": "array",
+    "items": {
+     "$ref": "#/definitions/paper"
+    }
+   },
+   "forward": {
+    "type": "array",
+    "items": {
+     "$ref": "#/definitions/paper"
+    }
+   },
+   "related": {
+    "type": "array",
+    "items": {
+     "$ref": "#/definitions/paper"
+    }
+   },
+   "edges": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "from",
+      "to",
+      "relation",
+      "direction",
+      "sources"
+     ],
+     "properties": {
+      "from": {
+       "type": "string"
+      },
+      "to": {
+       "type": "string"
+      },
+      "relation": {
+       "type": "string",
+       "enum": [
+        "cites",
+        "method_related"
+       ]
+      },
+      "direction": {
+       "type": "string",
+       "enum": [
+        "backward",
+        "forward",
+        "lateral"
+       ]
+      },
+      "sources": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      "evidence": {
+       "type": "string"
+      }
+     }
+    }
+   },
+   "coverage": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "backward_total",
+     "forward_total",
+     "sources",
+     "missing"
+    ],
+    "properties": {
+     "backward_total": {
+      "type": "integer"
+     },
+     "forward_total": {
+      "type": "integer"
+     },
+     "sources": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "missing": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    }
+   },
+   "uncertainty": {
+    "type": "string"
+   }
+  },
+  "definitions": {
+   "paper": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "work_id",
+     "title",
+     "direction"
+    ],
+    "properties": {
+     "work_id": {
+      "type": "string"
+     },
+     "title": {
+      "type": "string"
+     },
+     "year": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "doi": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "direction": {
+      "type": "string",
+      "enum": [
+       "backward",
+       "forward",
+       "lateral"
+      ]
+     },
+     "sources": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "why": {
+      "type": "string"
+     }
+    }
+   }
+  }
+ },
+ "notes": [
+  "本案例全部内容为合成数据，仅用于演示调用方式，不构成任何真实文献结论。"
+ ]
+}
