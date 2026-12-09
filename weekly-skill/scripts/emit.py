@@ -232,6 +232,16 @@ def report_markdown(payload: dict, graph: dict) -> str:
             lines.append(f"- {item.get('title')} — 证据：{item.get('why')}")
     else:
         lines += ["", "## 仅方法关联（不画成引用边）", "", "- 本次材料中没有可核验的共同证据，故未声明任何关联边。"]
+    by_depth = ((graph.get("coverage") or {}).get("by_depth") or {})
+    deeper = sum(count for depth, count in by_depth.items() if depth not in ("0", "1"))
+    if deeper:
+        lines += [
+            "",
+            "## 二跳（被引论文的参考文献，不是种子的直接后向）",
+            "",
+            f"- 二跳节点 {deeper} 个；这些边由被引论文指向其参考文献，`from` 不是种子。",
+            "- 需要核对二跳链路时，按 `edges.csv` 的 `from` 字段回溯到上一层论文。",
+        ]
     lines += ["", "## 不确定性", "", payload.get("uncertainty") or "无", ""]
     return "\n".join(lines)
 
