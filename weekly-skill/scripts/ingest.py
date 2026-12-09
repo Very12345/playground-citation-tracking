@@ -18,20 +18,30 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import _common as C  # noqa: E402
 
+try:
+    import pdfrefs
+except ImportError:  # pragma: no cover - helper is shipped alongside
+    pdfrefs = None
+
 
 def locate_materials(input_dir: str, case: dict | None) -> list[str]:
     """Prefer the case's own material list; otherwise discover JSON/text files."""
     found: list[str] = []
     if case:
         for entry in case.get("materials") or []:
+            if not isinstance(entry, str):
+                continue
             path = entry if os.path.isabs(entry) else os.path.join(input_dir, entry)
-            if os.path.isfile(path):
+            if os.path.isdir(path):
+                for root, _dirs, files in os.walk(path):
+                    found.extend(os.path.join(root, name) for name in sorted(files))
+            elif os.path.isfile(path):
                 found.append(path)
     if found:
         return found
     for root, _dirs, files in os.walk(input_dir):
         for name in sorted(files):
-            if name.lower().endswith((".json", ".bib", ".ris", ".csv", ".xml")):
+            if name.lower().endswith((".json", ".bib", ".ris", ".csv", ".xml", ".pdf", ".txt", ".md")):
                 found.append(os.path.join(root, name))
     return found
 
@@ -142,6 +152,24 @@ def _year(value):
         return None
 
 
+def _add_record(work, record, locator, role, source_kind, records, roles, seed_records, forward) -> None:
+    """Fold one parsed record into the corpus, keeping every source and locator."""
+    if not work or work in ("title:", "doi:None", "doi:"):
+        return
+    record["work_id"] = work
+    record["sources"] = sorted(set((records.get(work) or {}).get("sources", []) + [source_kind]))
+    record["locators"] = sorted(set((records.get(work) or {}).get("locators", []) + [locator]))
+    if work in records and records[work].get("title") and not record.get("title"):
+        record["title"] = records[work]["title"]
+        record["year"] = record.get("year") or records[work].get("year")
+    records[work] = record
+    roles.setdefault(work, role)
+    if role == "seed":
+        seed_records.append(record)
+    elif role == "self_or_forward":
+        forward.append({"citing": work, "locator": locator, "source": source_kind})
+
+
 def resolve_seed(declared: dict, seed_records: list[dict], all_records: dict, roles: dict) -> tuple[dict | None, list[dict]]:
     """Match the declared seed against ingested records; keep every candidate, flag conflicts."""
     candidates: list[dict] = []
@@ -181,6 +209,33 @@ def resolve_seed(declared: dict, seed_records: list[dict], all_records: dict, ro
                     }
                 )
 
+    if not candidates and (declared_doi or declared_title):
+        # The declaration itself is evidence: keep the seed and say it came from case.json
+        # rather than from a material record, so edges can still attach to a real identity.
+        work = ("doi:" + declared_doi) if declared_doi else ("title:" + declared_title)
+        record = {
+            "work_id": work,
+            "title": declared.get("title") or "",
+            "year": _year(declared.get("year")),
+            "doi": declared_doi,
+            "authors": "",
+            "pmid": declared_pmid or None,
+            "sources": ["case_json"],
+            "locators": ["case.json#/seed"],
+            "declared_only": True,
+        }
+        all_records.setdefault(work, record)
+        roles.setdefault(work, "seed")
+        candidates.append(
+            {
+                "work_id": work,
+                "title": (declared.get("title") or "")[:300],
+                "confidence": 0.6,
+                "conflict": "declared_without_material_record",
+            }
+        )
+        return record, candidates
+
     if not candidates:
         return None, []
 
@@ -219,8 +274,36 @@ def main() -> int:
     unparsed: list[str] = []
     declared_counts: dict[str, int] = {}
 
+    def add_record(work, record, locator, role, source_kind):  # noqa: F811 - closes over run state
+        return _add_record(work, record, locator, role, source_kind,
+                           records, roles, seed_records, forward)
+
     for path in materials:
         label = os.path.relpath(path, paths["input"])
+
+        # PDF materials: extract the reference list if any extractor is available.
+        if pdfrefs is not None and path.lower().endswith(".pdf"):
+            result = pdfrefs.extract_references(path)
+            parsed_files.append({"file": label, "kind": "pdf_references", "method": result.get("method", "none")})
+            if result.get("problem"):
+                unparsed.append(f"{label}: {result['problem']}")
+            for entry in result.get("entries") or []:
+                work = ("doi:" + entry["doi"]) if entry.get("doi") else ("title:" + C.title_key(entry.get("title") or ""))
+                add_record(
+                    work,
+                    {
+                        "title": entry.get("title") or "",
+                        "year": entry.get("year"),
+                        "doi": entry.get("doi"),
+                        "authors": entry.get("authors") or "",
+                        "native": entry.get("raw", "")[:120],
+                        "metadata_confidence": entry.get("metadata_confidence", "low"),
+                    },
+                    f"{label}#ref[{entry['index']}]",
+                    "backward",
+                    "pdf_references",
+                )
+            continue
         try:
             payload = C.read_json(path)
         except (json.JSONDecodeError, UnicodeDecodeError):
@@ -252,22 +335,9 @@ def main() -> int:
                     declared_counts["europepmc_cited_by_count"] = cited_by
 
         for work, record, locator, role in iter_records(kind, node, label):
-            if not work or work in ("title:", "doi:None", "doi:"):
-                continue
-            record["work_id"] = work
-            record["sources"] = sorted(set((records.get(work) or {}).get("sources", []) + [kind]))
-            record["locators"] = sorted(set((records.get(work) or {}).get("locators", []) + [locator]))
-            if work in records and records[work].get("title") and not record.get("title"):
-                record["title"] = records[work]["title"]
-                record["year"] = record.get("year") or records[work].get("year")
-            records[work] = record
-            roles.setdefault(work, role)
-            if role == "seed":
-                seed_records.append(record)
-            elif role == "self_or_forward":
-                forward.append({"citing": work, "locator": locator, "source": kind})
+            add_record(work, record, locator, role, kind)
 
-    declared = case.get("seed") or {}
+    declared = C.declared_seed(case)
     seed, candidates = resolve_seed(declared, seed_records, records, roles)
 
     for item in forward:

@@ -212,7 +212,9 @@ def validate(instance, schema, root=None, path="$") -> list[str]:
 
 # ---------------------------------------------------------------- case loading
 
-CONTRACT_KEYS = ("output_contract", "outputContract", "expected_output", "output")
+CONTRACT_KEYS = ("output_contract", "outputContract", "expected_output", "output",
+                 "output_schema", "result_contract", "contract")
+SEED_KEYS = ("seed", "seed_paper", "seedPaper", "paper", "target", "focus")
 
 
 def load_case(input_dir: str) -> tuple[dict | None, dict | None, list[str]]:
@@ -225,14 +227,42 @@ def load_case(input_dir: str) -> tuple[dict | None, dict | None, list[str]]:
         case = read_json(case_path)
     except json.JSONDecodeError as error:
         return None, None, [f"case.json is not valid JSON: {error}"]
+    if not isinstance(case, dict):
+        return None, None, ["case.json is not a JSON object"]
+
     contract = None
     for key in CONTRACT_KEYS:
-        if isinstance(case.get(key), dict):
-            contract = case[key]
+        value = case.get(key)
+        if isinstance(value, dict):
+            contract = value
             break
+        if isinstance(value, str) and value.endswith(".json"):
+            candidate = value if os.path.isabs(value) else os.path.join(input_dir, value)
+            if os.path.isfile(candidate):
+                try:
+                    loaded = read_json(candidate)
+                    if isinstance(loaded, dict):
+                        contract = loaded
+                        break
+                except json.JSONDecodeError:
+                    problems.append(f"contract file {value} is not valid JSON")
     if contract is None:
         problems.append("no recognisable output contract in case.json")
     return case, contract, problems
+
+
+def declared_seed(case: dict) -> dict:
+    """Find the seed declaration under any of the common key spellings."""
+    for key in SEED_KEYS:
+        value = case.get(key)
+        if isinstance(value, dict) and any(k in value for k in ("doi", "title", "pmid", "work_id", "arxiv")):
+            return value
+        if isinstance(value, str) and value.strip():
+            text = value.strip()
+            return {"doi": text} if text.lower().startswith("10.") else {"title": text}
+    # Fall back to top-level identifiers.
+    fallback = {key: case[key] for key in ("doi", "title", "pmid") if isinstance(case.get(key), str)}
+    return fallback
 
 
 def extra_position(contract: dict | None) -> str:

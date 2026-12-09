@@ -53,7 +53,8 @@ python scripts/selfcheck.py --input assets/example --work /tmp/ct-work --output 
 - Crossref `works/{doi}` 响应（含 `reference` 列表）
 - Europe PMC `resultList`（检索/施引）与 `referenceList`（后向）
 - 通用 JSON 里形如上述结构的片段
-- 其他格式（BibTeX/RIS/CSV/XML/PDF）**尚未实现**，会被列入 `unparsed` 并如实上报，不会伪造成边
+- PDF：抽取参考文献区，逐条给 `文件#ref[n]` 定位；无 DOI 的条目标 `metadata_confidence=low`
+- 其他格式（BibTeX/RIS/CSV/XML）**尚未实现**，会被列入 `unparsed` 并如实上报，不会伪造成边
 
 ## 目录
 
@@ -68,7 +69,8 @@ weekly-skill/
 
 ## 依赖与限制
 
-- Python 3.8+，**仅标准库**，无第三方依赖，无安装步骤。
+- Python 3.8+，**核心逻辑仅用标准库**，无安装步骤。
+- PDF 抽取按 `pdftotext` CLI → `pypdf` → `pdfminer` 顺序尝试；都没有时 PDF 计入 `unparsed`，其余材料照常处理。
 - **离线优先**：默认只读输入材料。种子论文的方法学出处若不在材料内，不会被编造。
 - 单次结论只对本次材料成立；跨案例不复用结论。
 - 不判断文献的科学正确性，只保证关系与出处可回查。

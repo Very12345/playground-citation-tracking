@@ -51,6 +51,8 @@ python /skills/weekly-skill/scripts/selfcheck.py --input /input --work /app/work
 
 **一跳前向/后向**：后向是"种子引用了谁"，前向是"谁引用了种子"。二者不可互换。若某源只给被引列表不给方向，必须标 `direction_verified: false`，不得当成前向。
 
+**PDF 材料**：种子只给 PDF 时，`ingest.py` 会调用 `scripts/pdfrefs.py` 抽取参考文献区并逐条给出 `文件#ref[n]` 定位。抽不出文字就记 `unparsed`，**不要**根据文件名或题名猜测内容。
+
 **第二层**：只有材料里真的存在被引论文的参考文献记录（或在线补抓成功）时才扩展第二层。否则如实写 `depth: requested=2, reached=1` 并解释——**不要**用题名相似硬凑中间节点。
 
 ## 4. 出件规则（契约优先）
@@ -121,8 +123,9 @@ SUMMARY errors=0 warnings=0
 
 ## 9. 依赖与限制
 
-- 依赖：Python 3.8+，**仅标准库**，无需安装任何包。
+- 依赖：Python 3.8+，**核心逻辑仅用标准库**。PDF 参考文献抽取按 `pdftotext` CLI → `pypdf` → `pdfminer` 的顺序尝试，三者都没有时 PDF 计入 `unparsed`，不影响其余材料。
 - **离线优先**：默认只读 `/input` 里的材料，不联网。需要补抓时才用可选在线模式（`references/STOPPING.md` 说明降级规则），失败不影响已交付结果。
+- PDF 抽取是**条目级**的：题名/作者可能不完美，带 DOI 的条目才算强证据；无 DOI 条目一律标 `metadata_confidence=low`。
 - 不做：全文精读、引文语境解读、文献科学正确性判断、未授权抓取。
 - 单个案例的结论只对该案例材料成立；跨案例不复用结论。
 
