@@ -17,6 +17,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import _common as C  # noqa: E402
+import time
 
 try:
     import pdfrefs
@@ -278,6 +279,7 @@ def main() -> int:
     parser.add_argument("--work")
     parser.add_argument("--output")
     args = parser.parse_args()
+    started = time.time()
     paths = C.resolve_paths(args)
     C.ensure_dir(paths["work"])
 
@@ -457,6 +459,8 @@ def main() -> int:
     elif unparsed:
         state, code = "partial", "PARSE_PARTIAL"
 
+    C.record_timing(paths["work"], "ingest", time.time() - started, records=len(records),
+                    backward=len(backward_edges), forward=len(forward_edges))
     C.emit_status(
         state,
         next_command=C.next_command("expand.py", work=paths["work"]),

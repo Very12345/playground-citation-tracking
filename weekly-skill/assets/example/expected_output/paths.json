@@ -1,0 +1,35 @@
+[
+ {
+  "depth": 1,
+  "hops": [
+   {
+    "from": "doi:10.5555/example.seed",
+    "locator": "materials\\mini.json#/work/reference/1",
+    "to": "doi:10.5555/example.dataset.2017"
+   }
+  ],
+  "target": "doi:10.5555/example.dataset.2017"
+ },
+ {
+  "depth": 1,
+  "hops": [
+   {
+    "from": "doi:10.5555/example.seed",
+    "locator": "materials\\mini.json#/work/reference/0",
+    "to": "doi:10.5555/example.method.2015"
+   }
+  ],
+  "target": "doi:10.5555/example.method.2015"
+ },
+ {
+  "depth": 1,
+  "hops": [
+   {
+    "from": "doi:10.5555/example.seed",
+    "locator": "materials\\mini.json#/work/reference/2",
+    "to": "title:unstructured legacy citation without a doi"
+   }
+  ],
+  "target": "title:unstructured legacy citation without a doi"
+ }
+]

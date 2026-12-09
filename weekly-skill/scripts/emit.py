@@ -17,6 +17,8 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import _common as C  # noqa: E402
+import time
+import time
 
 ALIASES = {
     "citations": "forward",
@@ -208,15 +210,24 @@ def report_markdown(payload: dict, graph: dict) -> str:
     backward = payload.get("backward") or []
     forward = payload.get("forward") or []
     related = payload.get("related") or []
+    by_depth = ((graph.get("coverage") or {}).get("by_depth") or {})
+    summary_rows = [
+        f"| 后向（种子引用，一跳） | {len(backward)} |",
+        f"| 前向（引用种子） | {len(forward)} |",
+        f"| 仅方法关联（共享参考文献，不画成引用边） | {len(related)} |",
+        f"| 二跳（被引论文的参考文献） | {sum(v for k, v in by_depth.items() if k not in ('0', '1'))} |",
+        f"| 边总数 | {len(payload.get('edges') or [])} |",
+    ]
     lines = [
         f"# 引文追踪报告 {payload.get('case_id')}",
         "",
         f"- 状态：{payload.get('status')}",
         f"- 种子：{seed.get('title', '')}  DOI={seed.get('doi', '')}  resolved={seed.get('resolved')}",
-        f"- 后向（种子引用）：{len(backward)} 条",
-        f"- 前向（引用种子）：{len(forward)} 条",
-        f"- 仅方法关联（非引用边）：{len(related)} 条",
-        f"- 边总数：{len(payload.get('edges') or [])}",
+        "",
+        "",
+        "| 类别 | 条数 |",
+        "|-|-|",
+        *summary_rows,
         "",
         "## 后向文献（方法/数据出处）",
         "",
@@ -252,6 +263,7 @@ def main() -> int:
     parser.add_argument("--work")
     parser.add_argument("--output")
     args = parser.parse_args()
+    started = time.time()
     paths = C.resolve_paths(args)
     C.ensure_dir(paths["output"])
 
@@ -324,6 +336,10 @@ def main() -> int:
     C.write_text(os.path.join(paths["output"], "nodes.csv"), "\n".join(node_rows) + "\n")
     C.write_json(os.path.join(paths["output"], "coverage.json"), canonical.get("coverage") or {})
     C.write_json(os.path.join(paths["output"], "audit.json"), audit)
+    C.write_json(os.path.join(paths["output"], "paths.json"), graph.get("paths") or [])
+    C.record_timing(paths["work"], "emit", time.time() - started, edges=len(canonical.get("edges") or []))
+    perf_path = os.path.join(paths["work"], "perf.json")
+    C.write_json(os.path.join(paths["output"], "performance.json"), C.read_json(perf_path) if os.path.isfile(perf_path) else {})
 
     if errors:
         C.emit_status("error", code="CONTRACT_INVALID", hint=errors[0][:160])
