@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import unicodedata
 import os
 import sys
 from collections import defaultdict
@@ -19,6 +20,29 @@ from collections import defaultdict
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import _common as C  # noqa: E402
+
+
+def same_author(left: str, right: str) -> bool:
+    """Compare author blocks that differ only by initials or punctuation.
+
+    Crossref stores ``family`` ("Barnes") while Europe PMC stores ``"Barnes N."``, so an
+    exact comparison misses real duplicates. A prefix match on the normalised block keeps
+    "barnes" == "barnes n." without merging genuinely different people, because the caller
+    already requires an identical title key and a year within one.
+    """
+    def normalise(value: str) -> str:
+        # Fold accents: "Munafò" and "Munafo" are the same person in two databases.
+        text = unicodedata.normalize("NFKD", str(value).casefold())
+        text = text.encode("ascii", "ignore").decode("ascii")
+        return " ".join("".join(ch for ch in text if ch.isalnum() or ch.isspace()).split())
+
+    a, b = normalise(left), normalise(right)
+    if not a or not b:
+        return False
+    if a == b:
+        return True
+    short, long = (a, b) if len(a) <= len(b) else (b, a)
+    return long.startswith(short) and len(short) >= 4
 
 
 def build_entities(records: dict) -> tuple[dict, list[dict], list[str]]:
@@ -35,10 +59,10 @@ def build_entities(records: dict) -> tuple[dict, list[dict], list[str]]:
             target = by_doi[doi]
         elif tkey:
             for candidate in by_title[tkey]:
-                same_author = candidate["author"] and record.get("authors") and candidate["author"] == record["authors"]
+                author_match = same_author(candidate.get("author") or "", record.get("authors") or "")
                 year_a, year_b = candidate["year"], record.get("year")
                 close_year = not year_a or not year_b or abs(year_a - year_b) <= 1
-                if same_author and close_year:
+                if author_match and close_year:
                     target = candidate
                     break
         if target is None:
