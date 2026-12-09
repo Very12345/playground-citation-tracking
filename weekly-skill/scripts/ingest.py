@@ -70,7 +70,12 @@ def pointer(file_label: str, suffix: str) -> str:
 
 
 def iter_records(kind: str, node: dict, file_label: str):
-    """Yield (work_id, record, locator, role) where role is seed | backward | forward."""
+    """Yield (work_id, record, locator, role, parent).
+
+    ``parent`` is the work that asserted the reference (None means the case's own seed).
+    This is what makes a two-layer traversal possible: layer-2 references keep the DOI of
+    the work they came from, so the edge is (parent -> referenced), not (seed -> referenced).
+    """
     if kind == "crossref_work":
         doi = C.norm_doi(node.get("DOI"))
         title = (node.get("title") or [""])[0] if isinstance(node.get("title"), list) else node.get("title", "")
@@ -80,6 +85,7 @@ def iter_records(kind: str, node: dict, file_label: str):
             {"title": title, "year": year, "doi": doi, "authors": C.surname(node.get("author"))},
             pointer(file_label, "/work"),
             "seed",
+            None,
         )
         for index, ref in enumerate(node.get("reference") or []):
             ref_doi = C.norm_doi(ref.get("DOI"))
@@ -98,6 +104,7 @@ def iter_records(kind: str, node: dict, file_label: str):
                 },
                 pointer(file_label, f"/work/reference/{index}"),
                 "backward",
+                ("doi:" + doi) if doi else None,
             )
 
     elif kind == "europepmc_references":
@@ -116,6 +123,7 @@ def iter_records(kind: str, node: dict, file_label: str):
                 },
                 pointer(file_label, f"/response/referenceList/reference/{index}"),
                 "backward",
+                None,
             )
 
     elif kind == "europepmc_results":
@@ -136,6 +144,7 @@ def iter_records(kind: str, node: dict, file_label: str):
                 },
                 pointer(file_label, f"/response/resultList/result/{index}"),
                 "self_or_forward",
+                None,
             )
 
 
@@ -269,6 +278,7 @@ def main() -> int:
     roles: dict[str, str] = {}
     backward: list[dict] = []
     forward: list[dict] = []
+    raw_backward: list[dict] = []
     seed_records: list[dict] = []
     parsed_files: list[dict] = []
     unparsed: list[str] = []
@@ -303,6 +313,7 @@ def main() -> int:
                     "backward",
                     "pdf_references",
                 )
+                raw_backward.append({"parent": None, "to": work, "locator": f"{label}#ref[{entry['index']}]", "source": "pdf_references"})
             continue
         try:
             payload = C.read_json(path)
@@ -334,8 +345,10 @@ def main() -> int:
                 if isinstance(cited_by, int) and C.norm_doi(hit.get("doi")) == C.norm_doi((case.get("seed") or {}).get("doi")):
                     declared_counts["europepmc_cited_by_count"] = cited_by
 
-        for work, record, locator, role in iter_records(kind, node, label):
+        for work, record, locator, role, parent in iter_records(kind, node, label):
             add_record(work, record, locator, role, kind)
+            if role == "backward":
+                raw_backward.append({"parent": parent, "to": work, "locator": locator, "source": kind})
 
     declared = C.declared_seed(case)
     seed, candidates = resolve_seed(declared, seed_records, records, roles)
@@ -344,21 +357,34 @@ def main() -> int:
         pass  # forward edges are materialised once the seed identity is known
 
     # Backward edges: seed -> referenced work. Rebuild only from reference-role locators.
+    seed_work = (seed or {}).get("work_id")
     backward_edges: list[dict] = []
-    for work, record in records.items():
-        if roles.get(work) != "backward":
+    seen_edges: set[tuple] = set()
+    layer2 = 0
+    for raw in raw_backward:
+        parent = raw.get("parent") or seed_work
+        if parent is None:
             continue
-        for locator in record.get("locators", []):
-            backward_edges.append(
-                {
-                    "from": (seed or {}).get("work_id") or "seed",
-                    "to": work,
-                    "relation": "cites",
-                    "direction": "backward",
-                    "sources": record.get("sources", []),
-                    "locator": locator,
-                }
-            )
+        target = raw["to"]
+        if parent == target:
+            continue
+        key = (parent, target)
+        if key in seen_edges:
+            continue
+        seen_edges.add(key)
+        record = records.get(target) or {}
+        if raw.get("parent"):
+            layer2 += 1
+        backward_edges.append(
+            {
+                "from": parent,
+                "to": target,
+                "relation": "cites",
+                "direction": "backward",
+                "sources": record.get("sources", [raw.get("source")]),
+                "locator": raw["locator"],
+            }
+        )
 
     forward_edges: list[dict] = []
     if seed:
@@ -384,6 +410,7 @@ def main() -> int:
         "seed_candidates": candidates,
         "records": records,
         "backward_edges": backward_edges,
+        "layer2_edges": layer2,
         "forward_edges": forward_edges,
         "files": parsed_files,
         "unparsed": unparsed,

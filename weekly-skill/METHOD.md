@@ -65,7 +65,9 @@
 | `reg-versions` | 加一条同题不同 DOI 的预印本孪生 + 一篇同名不同作者年份的诱饵 | 孪生标 `suspected_duplicate` 未合并；诱饵未被合并 |
 | `reg-missing` | 清空前向记录但上游计数仍为 31/15 | `status=partial`，`coverage.missing` 点名"上游 31 vs 可获取 0" |
 
-真实案例上的实测：后向 90 条、前向 13 条、自环 1 条被丢弃并记录、身份合并 1 组（带证据）、上游计数差异 3 条全部写进 `coverage.missing`。
+真实案例上的实测（一层材料）：后向 90 条、前向 13 条、自环 1 条被丢弃并记录、身份合并 1 组（带证据）、上游计数差异 3 条全部写进 `coverage.missing`。
+
+二层材料（`deep-peerj`，含 2 篇被引论文各自的参考文献列表）：BFS 实际走到 **depth=2**，`by_depth = {0:1, 1:91, 2:95}`，共 203 条边；`version_relation` 在预印本孪生案例上判出 `preprint_and_published`。
 
 ## 已知限制
 

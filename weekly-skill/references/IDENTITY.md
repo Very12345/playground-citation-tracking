@@ -36,4 +36,12 @@
 
 ## 版本关系
 
-能判定时标注 `version_relation`：`preprint` / `conference` / `journal` / `supplement` / `unknown`。判据：DOI 前缀（`10.1101`、`10.21203` 为预印本）、venue 字段、`citationType`、年份先后。**判不出就写 `unknown`**，不要猜。
+`expand.py` 会为每个多成员簇给出 `version_relation`：
+
+| 取值 | 判据 | 含义 |
+|-|-|-|
+| `preprint_only` | 所有 DOI 前缀都是已知预印本服务器（`10.1101` bioRxiv、`10.21203` Research Square、`10.48550` arXiv 等） | 只有预印本 |
+| `preprint_and_published` | 同时存在预印本前缀与非预印本 DOI | 预印本＋正式版并存，最需要人工确认 |
+| `unknown` | 证据不足（如一方无 DOI） | 不猜 |
+
+判据只有 DOI 前缀这一条硬证据；venue 字段、`citationType`、年份先后可作为线索写进 `merge_evidence`，但**不足以单独定性**。
