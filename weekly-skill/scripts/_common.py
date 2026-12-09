@@ -75,7 +75,7 @@ def _quote(value: str) -> str:
 
 
 def next_command(script: str, **flags) -> str:
-    chunks = [f"python {_quote(os.path.join(SCRIPTS, script))}"]
+    chunks = [f"python -B {_quote(os.path.join(SCRIPTS, script))}"]
     for key, value in flags.items():
         if value is None:
             continue

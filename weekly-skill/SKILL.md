@@ -34,13 +34,13 @@ description: 从一篇种子论文出发做引文追踪：后向沿参考文献�
 
 ```bash
 # ① 读入并解决种子身份
-python /skills/weekly-skill/scripts/ingest.py --input /input --work /app/work --output /app/output
+python -B /skills/weekly-skill/scripts/ingest.py --input /input --work /app/work --output /app/output
 # ② 归一方向、合并身份、建图；--depth 2 只在材料含第二层记录时才有效
-python /skills/weekly-skill/scripts/expand.py --input /input --work /app/work --output /app/output
+python -B /skills/weekly-skill/scripts/expand.py --input /input --work /app/work --output /app/output
 # ③ 严格按 output_contract 出 result.json 与 REPORT.md
-python /skills/weekly-skill/scripts/emit.py --input /input --work /app/work --output /app/output
+python -B /skills/weekly-skill/scripts/emit.py --input /input --work /app/work --output /app/output
 # ④ 独立复核（0=通过，2=有告警，1=失败）
-python /skills/weekly-skill/scripts/selfcheck.py --input /input --work /app/work --output /app/output
+python -B /skills/weekly-skill/scripts/selfcheck.py --input /input --work /app/work --output /app/output
 ```
 
 `STATUS` 取值：`ok` / `partial` / `error`。`partial` 不等于失败——它表示"已交付 + 已知缺口"，缺口在 `CODE` 与 `HINT` 里。
@@ -105,10 +105,10 @@ python /skills/weekly-skill/scripts/selfcheck.py --input /input --work /app/work
 输入：`/input/case.json`（含 `case_id`、`seed`、`materials`、`output_contract`）+ 材料快照。
 
 ```bash
-python /skills/weekly-skill/scripts/ingest.py --input /input --work /app/work --output /app/output
-python /skills/weekly-skill/scripts/expand.py --input /input --work /app/work --output /app/output
-python /skills/weekly-skill/scripts/emit.py   --input /input --work /app/work --output /app/output
-python /skills/weekly-skill/scripts/selfcheck.py --input /input --work /app/work --output /app/output
+python -B /skills/weekly-skill/scripts/ingest.py --input /input --work /app/work --output /app/output
+python -B /skills/weekly-skill/scripts/expand.py --input /input --work /app/work --output /app/output
+python -B /skills/weekly-skill/scripts/emit.py   --input /input --work /app/work --output /app/output
+python -B /skills/weekly-skill/scripts/selfcheck.py --input /input --work /app/work --output /app/output
 ```
 
 示意输出（`assets/example_output/`，**均为示例，勿照搬**）：

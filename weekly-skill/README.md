@@ -7,10 +7,10 @@
 ## 快速开始
 
 ```bash
-python scripts/ingest.py    --input /input --work /app/work --output /app/output
-python scripts/expand.py    --input /input --work /app/work --output /app/output
-python scripts/emit.py      --input /input --work /app/work --output /app/output
-python scripts/selfcheck.py --input /input --work /app/work --output /app/output
+python -B scripts/ingest.py    --input /input --work /app/work --output /app/output
+python -B scripts/expand.py    --input /input --work /app/work --output /app/output
+python -B scripts/emit.py      --input /input --work /app/work --output /app/output
+python -B scripts/selfcheck.py --input /input --work /app/work --output /app/output
 ```
 
 四个脚本各打印一行 `STATUS=... NEXT=...`，照抄 `NEXT` 继续即可。退出码：`0` 通过、`2` 有告警、`1` 失败。
@@ -18,10 +18,10 @@ python scripts/selfcheck.py --input /input --work /app/work --output /app/output
 本地试跑（不需要 `/input`）：
 
 ```bash
-python scripts/ingest.py --input assets/example --work /tmp/ct-work --output /tmp/ct-out
-python scripts/expand.py --input assets/example --work /tmp/ct-work --output /tmp/ct-out
-python scripts/emit.py   --input assets/example --work /tmp/ct-work --output /tmp/ct-out
-python scripts/selfcheck.py --input assets/example --work /tmp/ct-work --output /tmp/ct-out
+python -B scripts/ingest.py --input assets/example --work /tmp/ct-work --output /tmp/ct-out
+python -B scripts/expand.py --input assets/example --work /tmp/ct-work --output /tmp/ct-out
+python -B scripts/emit.py   --input assets/example --work /tmp/ct-work --output /tmp/ct-out
+python -B scripts/selfcheck.py --input assets/example --work /tmp/ct-work --output /tmp/ct-out
 ```
 
 ## 输入
@@ -79,14 +79,14 @@ weekly-skill/
 
 ```bash
 # 契约 + 结构 + 占位符检查
-python scripts/selfcheck.py --input <case> --output <out> --hash
+python -B scripts/selfcheck.py --input <case> --output <out> --hash
 
 # 四份回归案例（真实快照 + 三类扰动）
 for c in real-peerj reg-reversed reg-versions reg-missing; do
-  python scripts/ingest.py --input assets/testcases/$c --work /tmp/w-$c --output /tmp/o-$c
-  python scripts/expand.py --input assets/testcases/$c --work /tmp/w-$c --output /tmp/o-$c
-  python scripts/emit.py   --input assets/testcases/$c --work /tmp/w-$c --output /tmp/o-$c
-  python scripts/selfcheck.py --input assets/testcases/$c --output /tmp/o-$c
+  python -B scripts/ingest.py --input assets/testcases/$c --work /tmp/w-$c --output /tmp/o-$c
+  python -B scripts/expand.py --input assets/testcases/$c --work /tmp/w-$c --output /tmp/o-$c
+  python -B scripts/emit.py   --input assets/testcases/$c --work /tmp/w-$c --output /tmp/o-$c
+  python -B scripts/selfcheck.py --input assets/testcases/$c --output /tmp/o-$c
 done
 ```
 
