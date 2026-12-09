@@ -67,14 +67,14 @@ python -B /skills/weekly-skill/scripts/selfcheck.py --input /input --work /app/w
 - `uncertainty` 必须非空且诚实：覆盖缺口、方向冲突、疑似重复、未解析材料都写进去。
 - 写完 `selfcheck.py` 会独立复核；退出码 2 表示有告警，逐条处理或写进 `uncertainty`。
 
-交付物：`/app/output/result.json`（契约）、`REPORT.md`（人读）、`edges.csv`、`nodes.csv`、`audit.json`、`coverage.json`。
+交付物：`/app/output/result.json`（契约）、`REPORT.md`（人读，含分类计数表）、`edges.csv`、`nodes.csv`、`paths.json`（逐跳路径）、`coverage.json`、`audit.json`、`performance.json`（各阶段耗时）。
 
 ## 5. 异常处理
 
 | CODE | 含义 | 动作 |
 |-|-|-|
 | `NO_INPUT` | 找不到 `case.json` 或材料文件 | 先 `ls /input` 确认实际文件名。`case.json` 缺失时流程**不会空手退出**：按默认结构出件并在 `uncertainty` 声明契约未知；材料也缺失才真正无法出件 |
-| `SEED_UNRESOLVED` | 声明的种子与材料都不匹配 | 在 `seed_candidates` 保留最佳候选 + 冲突，`status=partial`，不要自己造一个种子 |
+| `SEED_UNRESOLVED` | 声明的种子与材料都不匹配 | 在 `seed_candidates` 保留最佳候选 + 冲突；只有整份材料是 PDF 且首页无 DOI 时，才用文件名作图的根节点并标 `resolved=false`，其余情况不要自己造种子 |
 | `CONTRACT_MISSING` | `case.json` 无可用契约 | 按 `references/CONTRACT.md` 的保底结构出件，`status=partial` 并在 `uncertainty` 声明 |
 | `PARSE_PARTIAL` | 部分材料无法解析 | 继续用能解析的部分，`unparsed` 列表写进 `uncertainty` |
 | `DIRECTION_CONFLICT` | 同一对论文被两个方向同时主张 | 保留双方证据，`direction_verified=false`，在 `uncertainty` 点名；不得静默二选一 |
@@ -113,12 +113,15 @@ python -B /skills/weekly-skill/scripts/emit.py   --input /input --work /app/work
 python -B /skills/weekly-skill/scripts/selfcheck.py --input /input --work /app/work --output /app/output
 ```
 
-示意输出（`assets/example_output/`，**均为示例，勿照搬**）：
+示意输出（`assets/example/expected_output/`，**均为示例，勿照搬**）：
 
 ```
-STATUS=ok NEXT=.../expand.py --work /app/work
-SUMMARY records=105 backward=91 forward=13 seed_candidates=1
-STATUS=partial CODE=DIRECTION_CONFLICT HINT=3 direction conflict(s)
+STATUS=ok NEXT=python -B .../expand.py --work /app/work
+SUMMARY records=6 backward=3 forward=2 seed_candidates=1 bytes=4808
+STATUS=ok NEXT=python -B .../emit.py --work /app/work --output /app/output
+SUMMARY nodes=6 edges=5 dropped=0 merged=0
+STATUS=ok
+SUMMARY keys=10 edges=5
 STATUS=ok
 SUMMARY errors=0 warnings=0
 ```
@@ -135,4 +138,4 @@ SUMMARY errors=0 warnings=0
 
 - 改判定口径：同时改 `scripts/` 与对应 `references/*.md`，用 `assets/testcases/` 三个回归（反向边错置 / 同题多版本 / 缺失前引）复核。
 - 新增回归必须标注"合成扰动，非真实案例"。
-- 版本 0.1.0。
+- 版本 0.7.1（`SKILL.md`、`scripts/`、`references/` 与 `assets/` 同版本）。
