@@ -86,7 +86,11 @@ def build_canonical(corpus: dict, graph: dict) -> dict:
     if missing:
         notes.extend(missing)
     if conflicts:
-        notes.append(f"{len(conflicts)} edge(s) carry contradictory direction claims; both sources are recorded.")
+        pairs = "; ".join(f"{edge['from']} <-> {edge['to']}" for edge in conflicts[:3])
+        notes.append(
+            f"{len(conflicts)} edge(s) carry contradictory direction claims and both sources are recorded: {pairs}"
+            + (" ..." if len(conflicts) > 3 else "")
+        )
     if duplicates:
         merged = len(duplicates) - len(suspected)
         if merged:
