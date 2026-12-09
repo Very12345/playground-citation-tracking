@@ -33,6 +33,11 @@ ALIASES = {
     "related_works": "related",
     "related_papers": "related",
     "citation_edges": "edges",
+    "paths": "paths",
+    "citation_paths": "paths",
+    "chains": "paths",
+    "routes": "paths",
+    "duplicates": "duplicates",
     "graph": "edges",
     "status_note": "uncertainty",
     "notes": "uncertainty",
@@ -148,6 +153,24 @@ def build_canonical(corpus: dict, graph: dict) -> dict:
                 "evidence": edge["locators"][0],
             }
             for edge in graph.get("edges") or []
+        ],
+        "paths": [
+            {
+                "target": item.get("target"),
+                "depth": item.get("depth"),
+                "hops": [
+                    {"from": hop.get("from"), "to": hop.get("to"), "evidence": hop.get("locator")}
+                    for hop in item.get("hops") or []
+                ],
+            }
+            for item in (graph.get("paths") or [])
+        ],
+        "duplicates": [
+            {
+                "title_key": item.get("title_key"),
+                "members": item.get("members"),
+            }
+            for item in ((graph.get("identity") or {}).get("title_collisions") or [])
         ],
         "coverage": coverage,
         "uncertainty": " ".join(notes) if notes else "First-layer coverage only; lateral links need additional records.",
