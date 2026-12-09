@@ -123,6 +123,57 @@ def version_relation(dois: set, records: dict, members: list) -> str:
     return "unknown"
 
 
+def compute_related(corpus: dict, entity_of: dict, edges: list[dict], seed_id: str) -> list[dict]:
+    """Bibliographic coupling: two works that cite the same references are method-related.
+
+    This is the only lateral signal we can support with concrete, checkable evidence from
+    the materials: the shared reference list itself. Pairs that already cite each other are
+    excluded, and nothing here becomes a citation edge.
+    """
+    refs_of: dict[str, set] = defaultdict(set)
+    for edge in edges:
+        source = entity_of.get(edge["from"], edge["from"])
+        target = entity_of.get(edge["to"], edge["to"])
+        if edge["relation"] == "cites":
+            refs_of[source].add(target)
+
+    records = corpus.get("records") or {}
+    cited_pairs = {(edge["from"], edge["to"]) for edge in edges} | {(edge["to"], edge["from"]) for edge in edges}
+    best: dict[str, dict] = {}
+    works = sorted(refs_of)
+    for i, left in enumerate(works):
+        for right in works[i + 1:]:
+            if left == right or (left, right) in cited_pairs:
+                continue
+            shared = refs_of[left] & refs_of[right]
+            if len(shared) < 2:
+                continue
+            # Only surface pairs where at least one side is reachable from the seed.
+            if seed_id not in (left, right) and left not in refs_of.get(seed_id, set()) and right not in refs_of.get(seed_id, set()):
+                continue
+            for work, other in ((left, right), (right, left)):
+                previous = best.get(work)
+                if previous is not None and previous["_shared"] >= len(shared):
+                    continue
+                record = records.get(work) or {}
+                best[work] = {
+                    "work_id": work,
+                    "title": (record.get("title") or "")[:300],
+                    "year": record.get("year"),
+                    "doi": record.get("doi"),
+                    "direction": "lateral",
+                    "sources": record.get("sources") or [],
+                    "why": f"与 {other} 共享 {len(shared)} 篇参考文献（{', '.join(sorted(shared)[:3])}）；两者无直接引用关系",
+                    "_shared": len(shared),
+                }
+    related = []
+    for work in sorted(best):
+        item = dict(best[work])
+        item.pop("_shared", None)
+        related.append(item)
+    return related
+
+
 def collect_edges(corpus: dict, entity_of: dict) -> tuple[list[dict], list[dict]]:
     """Deduplicate edges by (from,to,direction) and fold sources into one record."""
     kept: dict[tuple, dict] = {}
@@ -301,10 +352,10 @@ def main() -> int:
         "edges": edges,
         "dropped_edges": dropped,
         "identity": {"duplicate_clusters": duplicate_clusters, "notes": merge_notes},
-        "related": [],
+        "related": compute_related(corpus, entity_of, edges, seed_id),
         "related_note": (
-            "lateral/method-related links need shared reference evidence from a second record layer; "
-            "none is present in these materials, so no lateral edge is asserted"
+            "lateral links are derived only from shared reference lists (bibliographic coupling, >=2 shared works); "
+            "they are reported in 'related' and never as citation edges"
         ),
         "depth": {"requested": args.depth, "reached": depth_reached, "note": depth_note},
         "coverage": {
