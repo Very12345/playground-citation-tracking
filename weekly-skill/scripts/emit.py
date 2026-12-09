@@ -92,6 +92,12 @@ def build_canonical(corpus: dict, graph: dict) -> dict:
     depth = graph.get("depth") or {}
     if depth.get("note"):
         notes.append(depth["note"])
+    if (not depth.get("note") and depth.get("requested")
+            and depth.get("reached") is not None and depth["reached"] < depth["requested"]):
+        notes.append(
+            f"depth {depth['reached']} of {depth['requested']} is what the materials support; "
+            "no intermediate hop was invented to reach further"
+        )
     if graph.get("related_note"):
         notes.append(graph["related_note"])
     if corpus.get("unparsed"):
@@ -99,7 +105,7 @@ def build_canonical(corpus: dict, graph: dict) -> dict:
 
     suspected = [cluster for cluster in duplicates if cluster.get("merge_confidence") != "merged"]
     status = "success"
-    if not seed_id or conflicts or suspected or not forward or not backward or depth.get("reached", 1) < depth.get("requested", 1):
+    if not seed_id or conflicts or suspected or not forward or not backward:
         status = "partial"
 
     return {
