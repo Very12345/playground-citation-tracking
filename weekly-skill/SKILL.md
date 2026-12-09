@@ -37,7 +37,7 @@ description: 从种子论文出发做引文追踪（citation tracking / citation
 ```bash
 # ① 读入并解决种子身份
 python -B /skills/weekly-skill/scripts/ingest.py --input /input --work /app/work --output /app/output
-# ② 归一方向、合并身份、建图；默认只走材料真有记录的层数，可加 --depth 2 显式下探
+# ② 归一方向、合并身份、建图（默认 2 层；材料只有一层时自动停在 1 层并说明原因）
 python -B /skills/weekly-skill/scripts/expand.py --input /input --work /app/work --output /app/output
 # ③ 严格按 output_contract 出 result.json 与 REPORT.md
 python -B /skills/weekly-skill/scripts/emit.py --input /input --work /app/work --output /app/output
@@ -55,7 +55,7 @@ python -B /skills/weekly-skill/scripts/selfcheck.py --input /input --work /app/w
 
 **PDF 材料**：种子只给 PDF 时，`ingest.py` 会调用 `scripts/pdfrefs.py` 抽取参考文献区并逐条给出 `文件#ref[n]` 定位。抽不出文字就记 `unparsed`，**不要**根据文件名或题名猜测内容。
 
-**第二层**：只有材料里真的存在被引论文的参考文献记录时才扩展第二层。没有就如实写 `depth.reached=1` 并说明缺哪一层——**不要**用题名相似硬凑中间节点。传 `--depth 2` 时若材料只支持一层，结果里会记 `requested=2 / reached=1` 并解释。
+**第二层**：`expand.py` 用真实边做 BFS 得出实际层数：材料里有被引论文的参考文献记录就走到 2 层，没有就如实写 `depth: reached=1` 并说明缺哪一层——**不要**用题名相似硬凑中间节点。`coverage.by_depth` 给出每层节点数，`dropped_edges` 记录因超过 `--depth` 被剪掉的边。注意：二层参考文献属于**被引论文的**参考文献，不能算作种子的直接后向。
 
 ## 4. 出件规则（契约优先）
 

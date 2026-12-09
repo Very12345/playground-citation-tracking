@@ -86,12 +86,41 @@ def build_entities(records: dict) -> tuple[dict, list[dict], list[str]]:
             dois = {records[member].get("doi") for member in members if records[member].get("doi")}
             strong = len(dois) <= 1
             cluster["merge_confidence"] = "merged" if strong else "suspected_duplicate"
+            cluster["version_relation"] = version_relation(dois, records, members)
             cluster["merge_evidence"] = sorted(
                 f"{member} doi={records[member].get('doi')} year={records[member].get('year')}" for member in members
             )
             if not strong:
                 notes.append(f"{entity_id}: {len(dois)} distinct DOIs share a title; kept as suspected duplicate")
     return entity_of, [c for c in clusters if len(c["members"]) > 1], notes
+
+
+PREFIX_VENUE = {
+    "10.1101": "preprint",
+    "10.21203": "preprint",
+    "10.48550": "preprint",
+    "10.31219": "preprint",
+    "10.20944": "preprint",
+}
+
+
+def version_relation(dois: set, records: dict, members: list) -> str:
+    """Name the relation between versions when the evidence supports it.
+
+    A DOI prefix that is a known preprint server is strong evidence; anything else stays
+    ``unknown`` rather than being guessed from titles.
+    """
+    kinds = set()
+    for doi in dois:
+        if not doi:
+            continue
+        prefix = ".".join(doi.split("/")[0].split(".")[:2])
+        kinds.add(PREFIX_VENUE.get(prefix, "journal_or_other"))
+    if kinds == {"preprint"}:
+        return "preprint_only"
+    if "preprint" in kinds and len(kinds) > 1:
+        return "preprint_and_published"
+    return "unknown"
 
 
 def collect_edges(corpus: dict, entity_of: dict) -> tuple[list[dict], list[dict]]:
@@ -153,7 +182,7 @@ def main() -> int:
     parser.add_argument("--input")
     parser.add_argument("--work")
     parser.add_argument("--output")
-    parser.add_argument("--depth", type=int, default=1, help="citation layers to traverse")
+    parser.add_argument("--depth", type=int, default=2, help="citation layers to traverse (auto-stops when no records exist)")
     parser.add_argument("--max-per-layer", type=int, default=40)
     args = parser.parse_args()
     paths = C.resolve_paths(args)
@@ -175,13 +204,47 @@ def main() -> int:
     backward = [edge for edge in edges if edge["direction"] == "backward"]
     forward = [edge for edge in edges if edge["direction"] == "forward"]
 
-    depth_reached = 1
+    # Real depth comes from walking the edges we actually have, not from the request.
+    adjacency: dict[str, list[str]] = defaultdict(list)
+    for edge in edges:
+        adjacency[edge["from"]].append(edge["to"])
+    depth_of: dict[str, int] = {seed_id: 0}
+    frontier = [seed_id]
+    while frontier:
+        following: list[str] = []
+        for node in frontier:
+            for neighbour in adjacency.get(node, []):
+                if neighbour not in depth_of:
+                    depth_of[neighbour] = depth_of[node] + 1
+                    following.append(neighbour)
+        frontier = following
+    depth_reached = max(depth_of.values()) if depth_of else 1
+
+    pruned = 0
+    if depth_reached > args.depth:
+        kept = []
+        for edge in edges:
+            target_depth = depth_of.get(edge["to"])
+            if target_depth is not None and target_depth > args.depth:
+                dropped.append({**edge, "drop_reason": "beyond_requested_depth"})
+                pruned += 1
+                continue
+            kept.append(edge)
+        edges = kept
+        depth_reached = args.depth
+        backward = [edge for edge in edges if edge["direction"] == "backward"]
+        forward = [edge for edge in edges if edge["direction"] == "forward"]
+
     depth_note = ""
-    if args.depth > 1:
+    if pruned:
+        depth_note = f"{pruned} edge(s) beyond depth {args.depth} were pruned and are listed in dropped_edges"
+    elif args.depth > depth_reached:
         depth_note = (
-            "materials contain only first-layer citation records, so no verified second-layer edge exists; "
-            "depth stayed at 1 rather than inventing intermediate hops"
+            f"requested depth {args.depth} but the materials only support {depth_reached}; "
+            "no intermediate hop was invented to reach further"
         )
+    elif depth_reached > 1:
+        depth_note = f"reached depth {depth_reached} using the second-layer records present in the materials"
 
     nodes: dict[str, dict] = {}
     for edge in edges:
@@ -192,6 +255,7 @@ def main() -> int:
                 work,
                 {
                     "work_id": work,
+                    "depth": None,
                     "title": (record.get("title") or "")[:300],
                     "year": record.get("year"),
                     "doi": record.get("doi"),
@@ -222,6 +286,9 @@ def main() -> int:
             f"Europe PMC CITES query reported hitCount={declared['europepmc_citation_hits']} but {len(forward)} record(s) were retained"
         )
 
+    for work, node in nodes.items():
+        node["depth"] = depth_of.get(work)
+
     graph = {
         "case_id": corpus.get("case_id"),
         "seed": {
@@ -243,8 +310,10 @@ def main() -> int:
         "coverage": {
             "backward": len(backward),
             "forward": len(forward),
+            "by_depth": {str(d): sum(1 for value in depth_of.values() if value == d) for d in sorted(set(depth_of.values()))},
             "max_per_layer": args.max_per_layer,
             "truncated": max(0, len(backward) - args.max_per_layer),
+            "pruned_beyond_depth": pruned,
             "missing": missing,
             "declared_counts": declared,
         },
