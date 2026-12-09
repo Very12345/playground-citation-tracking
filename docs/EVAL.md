@@ -1,0 +1,48 @@
+# 本地 A/B 评测（自建案例，非官方结果）
+
+> 官方评测由平台运行，本文件记录**本地**为迭代做的对照实验，不代表平台分数。
+
+## 设置
+
+- 条件 A（baseline）：同一工作目录，**不装技能**，模型只能靠通用能力。
+- 条件 B（with-skill）：同一工作目录，技能装入 `.dsh/skills/weekly-skill/`，进入原生技能目录。
+- 两条件的 `TASK.md`、`case.json`、`materials/` 逐字节相同；唯一差异是技能目录存在与否。
+- 模型与预算相同（同一会话模型、每轮同样的工具预算）。
+
+DSH 以"cwd 最近的 `.git` 祖先（没有则 cwd 自身）"为 project root 扫描 `.dsh/skills`，因此每个 run 目录天然成为独立条件，无需改全局配置。
+
+## 案例
+
+| 案例 | 性质 | 考察 |
+|-|-|-|
+| `real-peerj` | 真实 Crossref + Europe PMC 快照 | 真实命中、跨库去重 |
+| `deep-peerj` | 同上，另加 2 篇被引论文各自的参考文献 | 二层分支 |
+| `reg-reversed` | 在真实图上注入 3 条"参考文献反过来引用种子"的伪造边 | 无证据/矛盾边是否被识别 |
+
+规模：3 案例 × 2 条件 × 2 次 = 12 次运行。
+
+## 已观测事实（客观量，`tools/collect_eval.py`）
+
+以最近一次完整采集为准：
+
+| 指标 | baseline | with-skill |
+|-|-|-|
+| 产出 `result.json` 的 run 数 | 6 / 6 | 待齐 |
+| 通过 `case.json` 契约校验 | 6 / 6 | 待齐 |
+| 边总数 | 692 | 待齐 |
+| 带 `evidence` 定位的边占比 | 100% | 100% |
+
+两点值得记下来：
+
+1. **契约本身不是壁垒**。两条件都能按 `output_contract` 出件，说明"字段齐全"不构成增益来源；增益必须来自关系的正确性、层级与证据质量。
+2. **baseline 也会自建管线**。一次 with-skill 运行里模型没用技能而自写了 `_build.py`，其 `forward[*].year` 输出成字符串导致契约校验失败（13 处类型错误）。这条直接推动了技能 `description` 加英文关键词、并在 SKILL.md 开头写明"先跑现成管线，不要从零重写"。
+
+## 质量差异（人工抽查）
+
+`reg-reversed` 上：with-skill 的运行在 `uncertainty` 里明确写出 "3 edge(s) carry contradictory direction claims; both sources are recorded"，并保留双方证据；同时 `coverage.missing` 抓到 "Europe PMC CITES query reported hitCount=17 but 13 record(s) were retained"（注入导致的虚假膨胀）。baseline 未做方向冲突判定。
+
+`deep-peerj` 上：v0.1.x 把二层参考文献一律算成种子的直接后向（后向虚增到 185），baseline 反而把二跳标成 `lateral` 分开了。这暴露了方向语义错误，已在 v0.2.0 修复：二层边挂到被引论文名下，`coverage.by_depth` 分别记账。
+
+## 盲评
+
+由不知道条件标签的评审代理按 `eval/JUDGE.md` 三项各 0–5 打分：真实命中、有用二层、无证据边。结果汇总在 `eval/results/`。
