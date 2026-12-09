@@ -108,8 +108,17 @@ def build_canonical(corpus: dict, graph: dict) -> dict:
         notes.append("unparsed materials: " + ", ".join(corpus["unparsed"]))
 
     suspected = [cluster for cluster in duplicates if cluster.get("merge_confidence") != "merged"]
+    # A large upstream-vs-retrievable gap is a coverage limitation, not full success.
+    declared = (graph.get("coverage") or {}).get("declared_counts") or {}
+    upstream = max([v for k, v in declared.items() if isinstance(v, int)] or [0])
+    undercovered = bool(upstream) and len(forward) * 2 < upstream
+
     status = "success"
-    if not seed_id or conflicts or suspected or not forward or not backward:
+    if undercovered and "forward coverage" not in " ".join(notes):
+        notes.append(
+            f"forward coverage is partial: {len(forward)} retrieving record(s) against an upstream count of {upstream}"
+        )
+    if not seed_id or conflicts or suspected or not forward or not backward or undercovered:
         status = "partial"
 
     return {
