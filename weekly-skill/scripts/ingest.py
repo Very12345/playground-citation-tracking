@@ -359,7 +359,12 @@ def main() -> int:
         # Upstream counters are evidence about coverage gaps, never about the graph itself.
         if kind == "crossref_work":
             count = node.get("is-referenced-by-count")
-            if isinstance(count, int):
+            # Only the seed's own record may supply the seed's upstream counter. A
+            # second-layer file carries its own cited-by count and would otherwise
+            # overwrite the seed's (observed: 31 replaced by 64).
+            file_doi = C.norm_doi(node.get("DOI"))
+            seed_doi = C.norm_doi(C.declared_seed(case).get("doi"))
+            if isinstance(count, int) and (seed_doi is None or file_doi == seed_doi or "crossref_is_referenced_by_count" not in declared_counts):
                 declared_counts["crossref_is_referenced_by_count"] = count
         elif kind == "europepmc_results":
             hit_count = node.get("hitCount")
