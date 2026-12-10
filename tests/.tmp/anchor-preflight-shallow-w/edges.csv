@@ -1,4 +1,0 @@
-from,to,relation,direction,direction_verified,sources,locators
-doi:10.5555/anchor.seed,doi:10.5555/anchor.frontier,cites,backward,yes,crossref_work,materials\seed.json#/work/reference/0
-doi:10.5555/anchor.citing.one,doi:10.5555/anchor.seed,cites,forward,yes,europepmc_results,materials\citing.json#/response/resultList/result/0
-doi:10.5555/anchor.citing.two,doi:10.5555/anchor.seed,cites,forward,yes,europepmc_results,materials\citing.json#/response/resultList/result/1
