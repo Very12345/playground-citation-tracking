@@ -1,0 +1,32 @@
+{
+ "request": "synthetic://unrelated_p",
+ "retrieved_at": "2026-12-10T00:00:00+00:00",
+ "work": {
+  "DOI": "10.5555/anchor.aa.unrelated.p",
+  "author": [
+   {
+    "family": "Anchortest"
+   }
+  ],
+  "is-referenced-by-count": 2,
+  "issued": {
+   "date-parts": [
+    [
+     2021
+    ]
+   ]
+  },
+  "reference": [
+   {
+    "DOI": "10.5555/anchor.sharedtarget",
+    "article-title": "A shared evaluation benchmark",
+    "author": "Target T",
+    "key": "ref-1",
+    "year": "2012"
+   }
+  ],
+  "title": [
+   "An unrelated paper P"
+  ]
+ }
+}

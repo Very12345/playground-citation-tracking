@@ -1,0 +1,27 @@
+{
+ "response": {
+  "hitCount": 2,
+  "resultList": {
+   "result": [
+    {
+     "authorString": "Citer C",
+     "citedByCount": 3,
+     "doi": "10.5555/anchor.citing.one",
+     "id": "90000001",
+     "pubYear": "2023",
+     "source": "MED",
+     "title": "A later work citing the seed"
+    },
+    {
+     "authorString": "Citer D",
+     "citedByCount": 1,
+     "doi": "10.5555/anchor.citing.two",
+     "id": "90000002",
+     "pubYear": "2024",
+     "source": "MED",
+     "title": "Another later work citing the seed"
+    }
+   ]
+  }
+ }
+}

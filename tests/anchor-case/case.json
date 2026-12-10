@@ -1,0 +1,103 @@
+{
+ "case_id": "anchor-case",
+ "materials": [
+  "materials/seed.json",
+  "materials/frontier.json",
+  "materials/unrelated_p.json",
+  "materials/unrelated_q.json",
+  "materials/citing.json"
+ ],
+ "notes": [
+  "全部标识符为合成值，用于复现缺陷，不构成任何真实文献结论。"
+ ],
+ "output_contract": {
+  "additionalProperties": false,
+  "properties": {
+   "backward": {
+    "type": "array"
+   },
+   "case_id": {
+    "type": "string"
+   },
+   "coverage": {
+    "type": "object"
+   },
+   "edges": {
+    "items": {
+     "additionalProperties": true,
+     "properties": {
+      "direction": {
+       "type": "string"
+      },
+      "evidence": {
+       "type": "string"
+      },
+      "from": {
+       "type": "string"
+      },
+      "relation": {
+       "type": "string"
+      },
+      "sources": {
+       "type": "array"
+      },
+      "to": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "from",
+      "to",
+      "relation",
+      "direction",
+      "sources"
+     ],
+     "type": "object"
+    },
+    "type": "array"
+   },
+   "forward": {
+    "type": "array"
+   },
+   "paths": {
+    "type": "array"
+   },
+   "related": {
+    "type": "array"
+   },
+   "seed": {
+    "type": "object"
+   },
+   "status": {
+    "enum": [
+     "success",
+     "partial",
+     "failed"
+    ],
+    "type": "string"
+   },
+   "uncertainty": {
+    "type": "string"
+   }
+  },
+  "required": [
+   "case_id",
+   "status",
+   "seed",
+   "backward",
+   "forward",
+   "related",
+   "edges",
+   "coverage",
+   "uncertainty",
+   "paths"
+  ],
+  "type": "object"
+ },
+ "seed": {
+  "doi": "10.5555/anchor.seed",
+  "title": "Anchor case seed: a paper that builds on F",
+  "year": 2020
+ },
+ "task": "最小回归：验证二跳出处绑定到实际遍历边、限深不越界、方向分组正确。"
+}

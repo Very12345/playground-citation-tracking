@@ -1,0 +1,32 @@
+{
+ "request": "synthetic://seed",
+ "retrieved_at": "2026-12-10T00:00:00+00:00",
+ "work": {
+  "DOI": "10.5555/anchor.seed",
+  "author": [
+   {
+    "family": "Anchortest"
+   }
+  ],
+  "is-referenced-by-count": 2,
+  "issued": {
+   "date-parts": [
+    [
+     2020
+    ]
+   ]
+  },
+  "reference": [
+   {
+    "DOI": "10.5555/anchor.frontier",
+    "article-title": "The frontier method",
+    "author": "Frontier F",
+    "key": "ref-1",
+    "year": "2015"
+   }
+  ],
+  "title": [
+   "Anchor case seed: a paper that builds on F"
+  ]
+ }
+}

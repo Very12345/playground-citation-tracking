@@ -1,0 +1,39 @@
+{
+ "request": "synthetic://frontier",
+ "retrieved_at": "2026-12-10T00:00:00+00:00",
+ "work": {
+  "DOI": "10.5555/anchor.frontier",
+  "author": [
+   {
+    "family": "Anchortest"
+   }
+  ],
+  "is-referenced-by-count": 2,
+  "issued": {
+   "date-parts": [
+    [
+     2015
+    ]
+   ]
+  },
+  "reference": [
+   {
+    "DOI": "10.5555/anchor.sharedtarget",
+    "article-title": "A shared evaluation benchmark",
+    "author": "Target T",
+    "key": "ref-1",
+    "year": "2012"
+   },
+   {
+    "DOI": "10.5555/anchor.frontier.own",
+    "article-title": "Frontier's own follow-up",
+    "author": "Frontier F",
+    "key": "ref-2",
+    "year": "2016"
+   }
+  ],
+  "title": [
+   "The frontier method"
+  ]
+ }
+}

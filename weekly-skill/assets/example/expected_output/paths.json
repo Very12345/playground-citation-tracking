@@ -3,8 +3,14 @@
   "depth": 1,
   "hops": [
    {
+    "citation_direction": "from_cites_to",
     "from": "doi:10.5555/example.seed",
+    "group": "backward",
     "locator": "materials\\mini.json#/work/reference/1",
+    "relation": "cites",
+    "sources": [
+     "crossref_work"
+    ],
     "to": "doi:10.5555/example.dataset.2017"
    }
   ],
@@ -14,8 +20,14 @@
   "depth": 1,
   "hops": [
    {
+    "citation_direction": "from_cites_to",
     "from": "doi:10.5555/example.seed",
+    "group": "backward",
     "locator": "materials\\mini.json#/work/reference/0",
+    "relation": "cites",
+    "sources": [
+     "crossref_work"
+    ],
     "to": "doi:10.5555/example.method.2015"
    }
   ],
@@ -25,8 +37,14 @@
   "depth": 1,
   "hops": [
    {
+    "citation_direction": "from_cites_to",
     "from": "doi:10.5555/example.seed",
+    "group": "backward",
     "locator": "materials\\mini.json#/work/reference/2",
+    "relation": "cites",
+    "sources": [
+     "crossref_work"
+    ],
     "to": "title:unstructured legacy citation without a doi"
    }
   ],

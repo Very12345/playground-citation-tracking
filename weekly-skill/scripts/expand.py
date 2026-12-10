@@ -328,42 +328,99 @@ def main() -> int:
     edges, dropped = collect_edges(corpus, entity_of)
 
     seed_id = entity_of.get(corpus["seed"]["work_id"], corpus["seed"]["work_id"])
+
+    def traverse(refs: list[dict]) -> tuple[dict, dict]:
+        """BFS over these edges, returning node depth and the edge that first reached it.
+
+        Binding the traversal *edge* rather than just the parent node id is what keeps a
+        hop's evidence honest: several works can point at the same target, and only the
+        traversed edge explains why this hop exists. Picking evidence by endpoint would
+        let an unrelated ``X -> B`` supply the locator for ``seed -> A -> B``.
+        """
+        out_edges: dict[str, list[dict]] = defaultdict(list)
+        for ref in refs:
+            out_edges[ref["from"]].append(ref)
+        depth: dict[str, int] = {seed_id: 0}
+        via: dict[str, dict] = {}
+        frontier = [seed_id]
+        while frontier:
+            following: list[str] = []
+            for node in frontier:
+                for ref in out_edges.get(node, []):
+                    neighbour = ref["to"]
+                    if neighbour not in depth:
+                        depth[neighbour] = depth[node] + 1
+                        via[neighbour] = ref
+                        following.append(neighbour)
+            frontier = following
+        return depth, via
+
+    depth_of, via_edge = traverse(edges)
+
+    # Prune first, then rebuild every derived structure from the pruned graph, so no path,
+    # layer count or lateral candidate can name an edge that is no longer in the table.
+    pruned = 0
+    if depth_of and max(depth_of.values()) > args.depth:
+        kept = []
+        for edge in edges:
+            if depth_of.get(edge["to"], 0) > args.depth:
+                dropped.append({**edge, "drop_reason": "beyond_requested_depth"})
+                pruned += 1
+                continue
+            kept.append(edge)
+        edges = kept
+
+    # Network membership: an edge belongs to the seed's network if it starts at the seed,
+    # ends at the seed (the seed's citers), or starts at a work reachable from the seed.
+    # Forward edges are incoming by construction, so reachability alone would delete them.
+    reachable = set(depth_of)
+    forward_sources = {edge["from"] for edge in edges if edge["to"] == seed_id and edge["from"] != seed_id}
+    unreachable = 0
+    kept = []
+    for edge in edges:
+        if edge["from"] in reachable or edge["to"] == seed_id:
+            kept.append(edge)
+            continue
+        dropped.append({**edge, "drop_reason": "unreachable_from_seed"})
+        unreachable += 1
+    edges = kept
+
+    # Grouping is decided by the endpoints alone: from==seed is backward, to==seed is
+    # forward, anything else is lateral. The citation itself always runs from -> to, which
+    # is recorded separately so "who cites whom" is never confused with "where it sits
+    # relative to the seed".
+    for edge in edges:
+        edge["citation_direction"] = "from_cites_to"
+        edge["direction"] = ("backward" if edge["from"] == seed_id
+                             else "forward" if edge["to"] == seed_id
+                             else "lateral")
+
+    depth_of, via_edge = traverse(edges)
+    # Works that cite the seed sit one hop away on the forward side. They are not part of
+    # the backward layer structure, so by_depth stays backward-only and this set is
+    # reported separately.
+    forward_depth = {node: 1 for node in forward_sources}
     backward = [edge for edge in edges if edge["direction"] == "backward"]
     forward = [edge for edge in edges if edge["direction"] == "forward"]
-
-    # Real depth comes from walking the edges we actually have, not from the request.
-    adjacency: dict[str, list[str]] = defaultdict(list)
-    for edge in edges:
-        adjacency[edge["from"]].append(edge["to"])
-    depth_of: dict[str, int] = {seed_id: 0}
-    parent_of: dict[str, str] = {}
-    locator_of: dict[str, str] = {}
-    frontier = [seed_id]
-    while frontier:
-        following: list[str] = []
-        for node in frontier:
-            for neighbour in adjacency.get(node, []):
-                if neighbour not in depth_of:
-                    depth_of[neighbour] = depth_of[node] + 1
-                    parent_of[neighbour] = node
-                    following.append(neighbour)
-        frontier = following
-    for edge in edges:
-        locator_of.setdefault(edge["to"], edge["locators"][0] if edge.get("locators") else "")
+    depth_reached = max(depth_of.values()) if depth_of else 1
 
     def path_to(node: str) -> list[dict]:
         hops: list[dict] = []
         current = node
         seen = set()
-        while current in parent_of and current not in seen:
+        while current in via_edge and current not in seen:
             seen.add(current)
-            upstream = parent_of[current]
+            edge = via_edge[current]
             hops.append({
-                "from": upstream,
-                "to": current,
-                "locator": locator_of.get(current, ""),
+                "from": edge["from"],
+                "to": edge["to"],
+                "relation": edge["relation"],
+                "group": edge["direction"],
+                "citation_direction": "from_cites_to",
+                "sources": list(edge.get("sources") or []),
+                "locator": (edge.get("locators") or [""])[0],
             })
-            current = upstream
+            current = edge["from"]
         hops.reverse()
         return hops
 
@@ -373,22 +430,13 @@ def main() -> int:
         if depth >= 1
     ]
 
-    depth_reached = max(depth_of.values()) if depth_of else 1
-
-    pruned = 0
-    if depth_reached > args.depth:
-        kept = []
-        for edge in edges:
-            target_depth = depth_of.get(edge["to"])
-            if target_depth is not None and target_depth > args.depth:
-                dropped.append({**edge, "drop_reason": "beyond_requested_depth"})
-                pruned += 1
-                continue
-            kept.append(edge)
-        edges = kept
-        depth_reached = args.depth
-        backward = [edge for edge in edges if edge["direction"] == "backward"]
-        forward = [edge for edge in edges if edge["direction"] == "forward"]
+    # Every hop must exist in the final edge table; this is the invariant the old ordering
+    # broke, so it is verified here rather than assumed.
+    edge_keys = {(edge["from"], edge["to"], edge["relation"]) for edge in edges}
+    dangling_hops = sum(
+        1 for item in citation_paths for hop in item["hops"]
+        if (hop["from"], hop["to"], hop["relation"]) not in edge_keys
+    )
 
     depth_note = ""
     if len(backward) > args.max_per_layer:
@@ -448,6 +496,10 @@ def main() -> int:
 
     for work, node in nodes.items():
         node["depth"] = depth_of.get(work)
+        node["group"] = ("seed" if work == seed_id
+                         else "backward" if work in depth_of
+                         else "forward" if work in forward_depth
+                         else None)
 
     # Edges that do not start at the seed are indirect: label them lateral so the edge
     # table agrees with the node depth and `coverage.backward` counts only seed-origin
@@ -479,15 +531,29 @@ def main() -> int:
             "lateral links are derived only from shared reference lists (bibliographic coupling, >=2 shared works); "
             "they are reported in 'related' and never as citation edges"
         ),
-        "depth": {"requested": args.depth, "reached": depth_reached, "note": depth_note},
+        "depth": {
+            "requested": args.depth,
+            "reached": depth_reached,
+            "note": depth_note,
+            "pruned_beyond_depth": pruned,
+            "dropped_unreachable": unreachable,
+            "dangling_hops": dangling_hops,
+            "dropped_unreachable": unreachable,
+            "paths_verified": dangling_hops == 0,
+            "dangling_hops": dangling_hops,
+        },
         "coverage": {
             "backward": len(backward),
             "forward": len(forward),
             "by_depth": {str(d): sum(1 for value in depth_of.values() if value == d) for d in sorted(set(depth_of.values()))},
+            "by_depth_note": "backward layers only; works citing the seed are counted in coverage.forward",
+            "forward_works": len(forward_depth),
             "max_per_layer": args.max_per_layer,
             "beyond_soft_limit": max(0, len(backward) - args.max_per_layer),
             "truncated": 0,
             "pruned_beyond_depth": pruned,
+            "dropped_unreachable": unreachable,
+            "dangling_hops": dangling_hops,
             "missing": missing,
             "declared_counts": declared,
         },
@@ -515,7 +581,9 @@ def main() -> int:
 
     state = "ok"
     code = None
-    if graph["conflicts"]:
+    if dangling_hops:
+        state, code = "error", "PATH_NOT_IN_EDGES"
+    elif graph["conflicts"]:
         state, code = "partial", "DIRECTION_CONFLICT"
     elif dropped:
         state, code = "partial", "EDGES_DROPPED"
