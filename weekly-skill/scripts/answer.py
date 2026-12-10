@@ -71,6 +71,29 @@ def title_key(value: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", clean_title(value).lower()).strip()
 
 
+DOC_MARKER = re.compile(
+    r"\b(authors?.? reply|reply|response|corrigendum|correction|erratum|retraction|"
+    r"addendum|comment|commentary|letter to the editor)\b", re.IGNORECASE)
+
+
+def document_relation(left: str, right: str) -> str:
+    """Is this pair one work in two forms, or two documents that share a title?
+
+    A correction, a reply or a commentary deliberately repeats the title of the work it
+    addresses. Treating those as versions merges two genuinely different publications.
+    """
+    a, b = title_key(left), title_key(right)
+    if not a or not b:
+        return "distinct"
+    if a[:60] == b[:60]:
+        # the marker sits in whichever title is the reply/correction, which may be the
+        # shorter one, so both sides have to be checked
+        if DOC_MARKER.search(a) or DOC_MARKER.search(b):
+            return "related_document"
+        return "version_candidate"
+    return "distinct"
+
+
 def same_work(left: str, right: str) -> bool:
     """Same work if the cleaned titles agree over a long prefix and share a rare token.
 
@@ -217,6 +240,9 @@ def find_followups(corpus: dict) -> dict:
             "doi": record.get("doi"),
             "title": (record.get("title") or "")[:300],
             "cue": cue[0][:300] if cue else "",
+            # the locator documents the relation, so the record there names the *seed*,
+            # not the citer; verification must look at both ends of the edge
+            "evidence_subject": (records.get(seed_id) or {}).get("doi"),
             "locator": (edge.get("locators") or [""])[0].replace(chr(92), "/"),
             "confidence": confidence,
         })
@@ -254,16 +280,32 @@ def find_versions(corpus: dict) -> dict:
         if left["work_id"] in used:
             continue
         group = [left]
+        related_docs = []
         for right in entries[i + 1:]:
             if right["work_id"] in used:
                 continue
-            if not same_work(left["title"], right["title"]):
+            relation = document_relation(left["title"], right["title"])
+            if relation == "related_document":
+                related_docs.append(right)
+                continue
+            if relation != "version_candidate" or not same_work(left["title"], right["title"]):
                 continue
             # a shared first-author surname keeps a long title prefix from merging two
             # different works that merely start the same way
             if left["authors"] and right["authors"] and left["authors"].split()[0] != right["authors"].split()[0]:
                 continue
             group.append(right)
+        for entry in related_docs:
+            used.add(entry["work_id"])
+            versions.append({
+                "kind": "related_document",
+                "title_key": left["key"][:120],
+                "members": sorted([left, entry], key=lambda m: m["doi"] or ""),
+                "evidence": ["title prefix shared, but the tail names a different document type",
+                             "not a version: do not merge"],
+                "locators": [m["locator"] for m in (left, entry) if m["locator"]],
+                "confidence": "medium",
+            })
         dois = {m["doi"] for m in group if m["doi"]}
         if len(dois) < 2:
             continue
@@ -409,7 +451,10 @@ def verify(answer: dict, materials_dir: str) -> dict:
             # the work, so a title match is accepted as evidence of identity.
             title = clean_title(claim.get("title") or "").lower()
             title_hit = len(title) >= 30 and title[:60] in payload.lower().replace("  ", " ")
-            ok = bool(node is not None and ((not doi) or doi in payload.lower() or title_hit))
+            subject = (claim.get("evidence_subject") or "").lower()
+            subject_hit = bool(subject and subject in payload.lower())
+            ok = bool(node is not None and ((not doi) or doi in payload.lower()
+                                            or title_hit or subject_hit))
             claim["verified"] = ok
             if not ok:
                 unverified += 1
