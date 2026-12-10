@@ -5,6 +5,9 @@ description: 从种子论文出发做引文追踪（citation tracking / citation
 
 # 引文追踪与关联文献发现
 
+本版本多了第五步 `answer.py`：把证据变成**对调研问题的回答**（方法来源 / 数据来源 /
+后续改进与异议 / 版本），每条结论带可解析定位符，缺证据的一律标为"无法判定"并计入缺口。
+
 材料已在 `/input` 就绪时，**先跑第 2 节的四步命令**：本技能自带解析、建图、契约出件与自检，不要从零重写这些逻辑。
 
 把一篇种子论文扩成**能顺着引用说清来路**的文献集：每条边有方向和出处，每篇论文有来源定位，合并与缺口都留证。
@@ -40,6 +43,7 @@ python -B /skills/weekly-skill/scripts/ingest.py --input /input --work /app/work
 # ② 归一方向、合并身份、建图（默认 2 层；材料只有一层时自动停在 1 层并说明原因）
 python -B /skills/weekly-skill/scripts/expand.py --input /input --work /app/work --output /app/output
 # ③ 严格按 output_contract 出 result.json 与 REPORT.md
+python -B /skills/weekly-skill/scripts/answer.py --input /input --work /app/work --output /app/output
 python -B /skills/weekly-skill/scripts/emit.py --input /input --work /app/work --output /app/output
 # ④ 独立复核（0=通过，2=有告警，1=失败）
 python -B /skills/weekly-skill/scripts/selfcheck.py --input /input --work /app/work --output /app/output
@@ -139,3 +143,19 @@ SUMMARY errors=0 warnings=0
 - 改判定口径：同时改 `scripts/` 与对应 `references/*.md`，用 `assets/testcases/` 三个回归（反向边错置 / 同题多版本 / 缺失前引）复核。
 - 新增回归必须标注"合成扰动，非真实案例"。
 - 版本 0.7.1（`SKILL.md`、`scripts/`、`references/` 与 `assets/` 同版本）。
+
+## 5. 结论对象（`answer.json`）
+
+`answer.py` 回答问题，不回答时明说：
+
+| 结论 | 判据 | 缺证 |
+|-|-|-|
+| `method_origin` | 种子方法句里出现的方法/工具名，与参考文献题名或摘要同名命中 | `not_identifiable` |
+| `data_origin` | 种子数据句里点名的数据集，与参考文献同名命中 | `not_identifiable` |
+| `followups` | 施引记录 + 施引摘要里的施事表述（扩展/复现/异议） | `unavailable` + 上游计数 |
+| `versions` | 去 JATS 标记后题名前缀一致 + 首作者相同 + DOI 不同 | 报 `ambiguous`，不静默合并 |
+
+每条 claim 带 `locator`、`confidence`、`verified`。`verified=false` 的结论不会被当成事实交付，
+`selfcheck.py` 会把它记成告警。
+
+第三方可用 `verify_answer.py` 仅凭 `answer.json` + `materials/` 复算每条结论是否成立。

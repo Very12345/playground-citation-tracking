@@ -33,6 +33,7 @@ def check_bundle(paths: dict) -> tuple[int, list[str], list[str]]:
         case, contract = {"case_id": None}, None
     warnings.extend(problems)
 
+    warnings.extend(check_answer(paths))
     result_path = os.path.join(paths["output"], "result.json")
     if not os.path.isfile(result_path):
         return 1, [f"missing {result_path}"], warnings
@@ -75,6 +76,41 @@ def check_bundle(paths: dict) -> tuple[int, list[str], list[str]]:
         warnings.append("status=success but warnings exist; consider status=partial")
 
     return (1 if errors else (2 if warnings else 0)), errors, warnings
+
+
+def check_answer(paths: dict) -> list[str]:
+    """A delivered claim must carry a locator, and a verified claim must have passed.
+
+    This is the check that turns "we cited something" into "the thing we cited is really
+    there": an unverified claim is allowed to exist only when it is marked unverified.
+    """
+    import json
+    import os
+
+    problems: list[str] = []
+    answer_path = os.path.join(paths["output"], "answer.json")
+    if not os.path.isfile(answer_path):
+        return problems
+    try:
+        answer = json.load(open(answer_path, encoding="utf-8"))
+    except json.JSONDecodeError:
+        return ["answer.json 无法解析"]
+    for section in ("method_origin", "data_origin", "followups"):
+        block = answer.get(section) or {}
+        for claim in block.get("claims") or []:
+            if not (claim.get("locator") or "").strip():
+                problems.append(f"{section}: 结论缺少定位符（{claim.get('work_id')}）")
+            if claim.get("verified") is False:
+                problems.append(f"{section}: 结论出处未验证（{claim.get('work_id')}）")
+    verification = answer.get("verification") or {}
+    if verification.get("unverified"):
+        problems.append(f"answer: {verification['unverified']} 条结论出处未验证")
+    for section in ("method_origin", "data_origin", "followups"):
+        block = answer.get(section) or {}
+        if block.get("status") not in (None, "ok") and not any(
+                gap.get("about") == section for gap in answer.get("gaps") or []):
+            problems.append(f"answer: {section} 无法判定但未记入 gaps")
+    return problems
 
 
 def main() -> int:

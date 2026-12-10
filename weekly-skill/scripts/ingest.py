@@ -57,6 +57,8 @@ def sniff(payload) -> str:
                 break
     if not isinstance(node, dict):
         return "unknown"
+    if "works" in node and isinstance(node.get("works"), dict):
+        return "abstract_bundle"
     if "referenceList" in node:
         return "europepmc_references"
     if "resultList" in node:
@@ -115,6 +117,24 @@ def iter_records(kind: str, node: dict, file_label: str):
                 pointer(file_label, f"/work/reference/{index}"),
                 "backward",
                 ("doi:" + doi) if doi else None,
+            )
+
+    elif kind == "abstract_bundle":
+        for doi, item in (node.get("works") or {}).items():
+            norm = C.norm_doi(doi)
+            if not norm or not isinstance(item, dict):
+                continue
+            yield (
+                "doi:" + norm,
+                {
+                    "title": (item.get("title") or "")[:400],
+                    "abstract": (item.get("abstract") or "")[:6000],
+                    "doi": norm,
+                    "native": norm,
+                },
+                pointer(file_label, f"/works/{doi}"),
+                "abstract",
+                None,
             )
 
     elif kind == "europepmc_references":
@@ -177,16 +197,23 @@ def _add_record(work, record, locator, role, source_kind, records, roles, seed_r
     # unnamed entry ("title:") that no reviewer can resolve.
     if not work or work in ("title:", "doi:None", "doi:"):
         return
-    record["work_id"] = work
-    record["sources"] = sorted(set((records.get(work) or {}).get("sources", []) + [source_kind]))
-    record["locators"] = sorted(set((records.get(work) or {}).get("locators", []) + [locator]))
-    if work in records and records[work].get("title") and not record.get("title"):
-        record["title"] = records[work]["title"]
-        record["year"] = record.get("year") or records[work].get("year")
-    records[work] = record
+    # Merge rather than replace: the same work arrives from several files (bibliographic
+    # record, abstract bundle, citation list), and each carries a different field. Losing
+    # the abstract because a later file has no abstractText is a silent data loss.
+    existing = dict(records.get(work) or {})
+    merged = dict(existing)
+    for key, value in record.items():
+        if value not in (None, "", [], {}):
+            merged[key] = value
+        elif key not in merged:
+            merged[key] = value
+    merged["work_id"] = work
+    merged["sources"] = sorted(set(existing.get("sources", []) + [source_kind]))
+    merged["locators"] = sorted(set(existing.get("locators", []) + [locator]))
+    records[work] = merged
     roles.setdefault(work, role)
     if role == "seed":
-        seed_records.append(record)
+        seed_records.append(merged)
     elif role == "self_or_forward":
         forward.append({"citing": work, "locator": locator, "source": source_kind})
 

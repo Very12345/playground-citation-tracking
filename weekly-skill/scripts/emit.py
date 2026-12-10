@@ -383,6 +383,82 @@ def main() -> int:
     C.write_json(os.path.join(paths["output"], "coverage.json"), canonical.get("coverage") or {})
     C.write_json(os.path.join(paths["output"], "audit.json"), audit)
     C.write_json(os.path.join(paths["output"], "paths.json"), graph.get("paths") or [])
+    answer_path = os.path.join(paths["work"], "answer.json")
+    if os.path.isfile(answer_path):
+        import json as _json
+        answer = _json.load(open(answer_path, encoding="utf-8"))
+        C.write_json(os.path.join(paths["output"], "answer.json"), answer)
+        lines = ["# 调研结论", ""]
+        question = (answer.get("question") or "").strip()
+        if question:
+            lines += [f"**问题**：{question}", ""]
+        seed = answer.get("seed") or {}
+        lines += [f"**种子**：{seed.get('title') or ''}（{seed.get('doi') or seed.get('work_id')}）", ""]
+        for key, title in (("method_origin", "方法来源"),
+                           ("data_origin", "数据来源")):
+            section = answer.get(key) or {}
+            lines.append(f"## {title}")
+            if section.get("status") == "ok":
+                for claim in section.get("claims") or []:
+                    flag = "" if claim.get("verified") else "（出处未验证，已降级）"
+                    lines.append(f"- {claim.get('title') or claim.get('work_id')} — {claim.get('doi') or ''}"
+                                 f" [{claim.get('confidence')}]{flag}")
+                    if claim.get("candidate_quote"):
+                        lines.append(f"  - 证据：{claim['candidate_quote']}")
+                    lines.append(f"  - 位置：{claim.get('locator')}")
+            else:
+                lines.append(f"- 无法判定：{section.get('why')}")
+            lines.append("")
+        follow = answer.get("followups") or {}
+        lines.append("## 后续工作（改进 / 复现 / 异议）")
+        if follow.get("status") == "ok":
+            by_role = {}
+            for claim in follow.get("claims") or []:
+                by_role.setdefault(claim.get("role"), []).append(claim)
+            for role, label in (("reproduction_improvement", "复现或改进"),
+                                ("substantive_disagreement", "实质异议"),
+                                ("plain_citation", "仅施引（角色未证）")):
+                group = by_role.get(role) or []
+                if not group:
+                    continue
+                lines.append(f"### {label}（{len(group)}）")
+                for claim in group[:8]:
+                    lines.append(f"- {claim.get('title') or claim.get('work_id')} — {claim.get('doi') or ''}"
+                                 f" [{claim.get('confidence')}]")
+                    if claim.get("cue"):
+                        lines.append(f"  - 依据：{claim['cue'][:200]}")
+                    lines.append(f"  - 位置：{claim.get('locator')}")
+                lines.append("")
+            if follow.get("coverage_note"):
+                lines.append(f"> 覆盖：{follow['coverage_note']}")
+            counters = follow.get("upstream_counters") or {}
+            if counters:
+                lines.append(f"> 上游计数：{counters}")
+        else:
+            lines.append(f"- 无法判定：{follow.get('why')}")
+            counters = follow.get("upstream_counters") or {}
+            if counters:
+                lines.append(f"> 上游计数（说明缺口规模）：{counters}")
+        lines.append("")
+        versions = answer.get("versions") or {}
+        lines.append("## 版本")
+        if versions.get("versions"):
+            for group in versions["versions"]:
+                dois = [m.get("doi") for m in group.get("members") or [] if m.get("doi")]
+                lines.append(f"- 同一工作的多个 DOI：{', '.join(dois)}")
+                for loc in group.get("locators") or []:
+                    lines.append(f"  - 位置：{loc}")
+        else:
+            lines.append("- 材料中没有发现同一工作的多个 DOI。")
+        lines.append("")
+        if answer.get("gaps"):
+            lines.append("## 明确缺口")
+            for gap in answer["gaps"]:
+                lines.append(f"- {gap.get('about')}：{gap.get('why')}")
+        os.makedirs(paths["output"], exist_ok=True)
+        with open(os.path.join(paths["output"], "ANSWER.md"), "w", encoding="utf-8") as handle:
+            handle.write(chr(10).join(lines) + chr(10))
+
     C.record_timing(paths["work"], "emit", time.time() - started, edges=len(canonical.get("edges") or []))
     perf_path = os.path.join(paths["work"], "perf.json")
     C.write_json(os.path.join(paths["output"], "performance.json"), C.read_json(perf_path) if os.path.isfile(perf_path) else {})
