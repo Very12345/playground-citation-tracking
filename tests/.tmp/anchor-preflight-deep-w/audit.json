@@ -1,0 +1,50 @@
+{
+ "case_id": "anchor-case",
+ "contract_properties": [
+  "backward",
+  "case_id",
+  "coverage",
+  "edges",
+  "forward",
+  "paths",
+  "related",
+  "seed",
+  "status",
+  "uncertainty"
+ ],
+ "contract_required": [
+  "case_id",
+  "status",
+  "seed",
+  "backward",
+  "forward",
+  "related",
+  "edges",
+  "coverage",
+  "uncertainty",
+  "paths"
+ ],
+ "edges": 5,
+ "gaps": [],
+ "locators_referenced": [
+  "materials\\citing.json#/response/resultList/result/0",
+  "materials\\citing.json#/response/resultList/result/1",
+  "materials\\frontier.json#/work/reference/0",
+  "materials\\frontier.json#/work/reference/1",
+  "materials\\seed.json#/work/reference/0"
+ ],
+ "rendered_keys": [
+  "backward",
+  "case_id",
+  "coverage",
+  "edges",
+  "forward",
+  "paths",
+  "related",
+  "seed",
+  "status",
+  "uncertainty"
+ ],
+ "strict": true,
+ "validation_errors": []
+}

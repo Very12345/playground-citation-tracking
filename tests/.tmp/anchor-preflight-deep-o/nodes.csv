@@ -1,0 +1,7 @@
+work_id,title,year,doi,sources
+doi:10.5555/anchor.citing.one,"A later work citing the seed",2023,10.5555/anchor.citing.one,europepmc_results
+doi:10.5555/anchor.citing.two,"Another later work citing the seed",2024,10.5555/anchor.citing.two,europepmc_results
+doi:10.5555/anchor.frontier,"The frontier method",,10.5555/anchor.frontier,crossref_work
+doi:10.5555/anchor.frontier.own,"Frontier's own follow-up",2016,10.5555/anchor.frontier.own,crossref_work
+doi:10.5555/anchor.seed,"Anchor case seed: a paper that builds on F",,10.5555/anchor.seed,crossref_work
+doi:10.5555/anchor.sharedtarget,"A shared evaluation benchmark",2012,10.5555/anchor.sharedtarget,crossref_work

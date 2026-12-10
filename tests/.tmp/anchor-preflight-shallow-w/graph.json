@@ -1,0 +1,238 @@
+{
+ "case_id": "anchor-case",
+ "conflicts": [],
+ "coverage": {
+  "backward": 1,
+  "beyond_soft_limit": 0,
+  "by_depth": {
+   "0": 1,
+   "1": 1
+  },
+  "by_depth_note": "backward layers only; works citing the seed are counted in coverage.forward",
+  "dangling_hops": 0,
+  "declared_counts": {
+   "crossref_is_referenced_by_count": 2,
+   "europepmc_citation_hits": 2
+  },
+  "dropped_unreachable": 0,
+  "forward": 2,
+  "forward_works": 2,
+  "max_per_layer": 40,
+  "missing": [],
+  "pruned_beyond_depth": 4,
+  "truncated": 0
+ },
+ "depth": {
+  "dangling_hops": 0,
+  "dropped_unreachable": 0,
+  "note": "4 edge(s) beyond depth 1 were pruned and are listed in dropped_edges",
+  "paths_verified": true,
+  "pruned_beyond_depth": 4,
+  "reached": 1,
+  "requested": 1
+ },
+ "dropped_edges": [
+  {
+   "direction": "backward",
+   "direction_verified": true,
+   "drop_reason": "beyond_requested_depth",
+   "from": "doi:10.5555/anchor.aa.unrelated.p",
+   "locators": [
+    "materials\\unrelated_p.json#/work/reference/0"
+   ],
+   "relation": "cites",
+   "sources": [
+    "crossref_work"
+   ],
+   "to": "doi:10.5555/anchor.sharedtarget"
+  },
+  {
+   "direction": "backward",
+   "direction_verified": true,
+   "drop_reason": "beyond_requested_depth",
+   "from": "doi:10.5555/anchor.ab.unrelated.q",
+   "locators": [
+    "materials\\unrelated_q.json#/work/reference/0"
+   ],
+   "relation": "cites",
+   "sources": [
+    "crossref_work"
+   ],
+   "to": "doi:10.5555/anchor.sharedtarget"
+  },
+  {
+   "direction": "backward",
+   "direction_verified": true,
+   "drop_reason": "beyond_requested_depth",
+   "from": "doi:10.5555/anchor.frontier",
+   "locators": [
+    "materials\\frontier.json#/work/reference/1"
+   ],
+   "relation": "cites",
+   "sources": [
+    "crossref_work"
+   ],
+   "to": "doi:10.5555/anchor.frontier.own"
+  },
+  {
+   "direction": "backward",
+   "direction_verified": true,
+   "drop_reason": "beyond_requested_depth",
+   "from": "doi:10.5555/anchor.frontier",
+   "locators": [
+    "materials\\frontier.json#/work/reference/0"
+   ],
+   "relation": "cites",
+   "sources": [
+    "crossref_work"
+   ],
+   "to": "doi:10.5555/anchor.sharedtarget"
+  }
+ ],
+ "edges": [
+  {
+   "citation_direction": "from_cites_to",
+   "direction": "backward",
+   "direction_verified": true,
+   "from": "doi:10.5555/anchor.seed",
+   "locators": [
+    "materials\\seed.json#/work/reference/0"
+   ],
+   "relation": "cites",
+   "sources": [
+    "crossref_work"
+   ],
+   "to": "doi:10.5555/anchor.frontier"
+  },
+  {
+   "citation_direction": "from_cites_to",
+   "direction": "forward",
+   "direction_verified": true,
+   "from": "doi:10.5555/anchor.citing.one",
+   "locators": [
+    "materials\\citing.json#/response/resultList/result/0"
+   ],
+   "relation": "cites",
+   "sources": [
+    "europepmc_results"
+   ],
+   "to": "doi:10.5555/anchor.seed"
+  },
+  {
+   "citation_direction": "from_cites_to",
+   "direction": "forward",
+   "direction_verified": true,
+   "from": "doi:10.5555/anchor.citing.two",
+   "locators": [
+    "materials\\citing.json#/response/resultList/result/1"
+   ],
+   "relation": "cites",
+   "sources": [
+    "europepmc_results"
+   ],
+   "to": "doi:10.5555/anchor.seed"
+  }
+ ],
+ "identity": {
+  "duplicate_clusters": [],
+  "notes": [],
+  "title_collisions": []
+ },
+ "nodes": [
+  {
+   "depth": null,
+   "doi": "10.5555/anchor.citing.one",
+   "group": "forward",
+   "locators": [
+    "materials\\citing.json#/response/resultList/result/0"
+   ],
+   "sources": [
+    "europepmc_results"
+   ],
+   "title": "A later work citing the seed",
+   "work_id": "doi:10.5555/anchor.citing.one",
+   "year": 2023
+  },
+  {
+   "depth": null,
+   "doi": "10.5555/anchor.citing.two",
+   "group": "forward",
+   "locators": [
+    "materials\\citing.json#/response/resultList/result/1"
+   ],
+   "sources": [
+    "europepmc_results"
+   ],
+   "title": "Another later work citing the seed",
+   "work_id": "doi:10.5555/anchor.citing.two",
+   "year": 2024
+  },
+  {
+   "depth": 1,
+   "doi": "10.5555/anchor.frontier",
+   "group": "backward",
+   "locators": [
+    "materials\\frontier.json#/work",
+    "materials\\seed.json#/work/reference/0"
+   ],
+   "sources": [
+    "crossref_work"
+   ],
+   "title": "The frontier method",
+   "work_id": "doi:10.5555/anchor.frontier",
+   "year": null
+  },
+  {
+   "depth": 0,
+   "doi": "10.5555/anchor.seed",
+   "group": "seed",
+   "locators": [
+    "materials\\seed.json#/work"
+   ],
+   "sources": [
+    "crossref_work"
+   ],
+   "title": "Anchor case seed: a paper that builds on F",
+   "work_id": "doi:10.5555/anchor.seed",
+   "year": null
+  }
+ ],
+ "paths": [
+  {
+   "depth": 1,
+   "hops": [
+    {
+     "citation_direction": "from_cites_to",
+     "from": "doi:10.5555/anchor.seed",
+     "group": "backward",
+     "locator": "materials\\seed.json#/work/reference/0",
+     "relation": "cites",
+     "sources": [
+      "crossref_work"
+     ],
+     "to": "doi:10.5555/anchor.frontier"
+    }
+   ],
+   "target": "doi:10.5555/anchor.frontier"
+  }
+ ],
+ "related": [],
+ "related_note": "lateral links are derived only from shared reference lists (bibliographic coupling, >=2 shared works); they are reported in 'related' and never as citation edges",
+ "seed": {
+  "ambiguous": false,
+  "candidates": [
+   {
+    "confidence": 1.0,
+    "conflict": "",
+    "title": "Anchor case seed: a paper that builds on F",
+    "work_id": "doi:10.5555/anchor.seed"
+   }
+  ],
+  "declared": {
+   "doi": "10.5555/anchor.seed",
+   "title": "Anchor case seed: a paper that builds on F",
+   "year": 2020
+  },
+  "work_id": "doi:10.5555/anchor.seed"
+ }
+}

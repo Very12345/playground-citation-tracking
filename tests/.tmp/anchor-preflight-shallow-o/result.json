@@ -1,0 +1,103 @@
+{
+ "backward": [
+  {
+   "direction": "backward",
+   "doi": "10.5555/anchor.frontier",
+   "sources": [
+    "crossref_work"
+   ],
+   "title": "The frontier method",
+   "why": "listed in the seed reference list (materials\\seed.json#/work/reference/0)",
+   "work_id": "doi:10.5555/anchor.frontier",
+   "year": null
+  }
+ ],
+ "case_id": "anchor-case",
+ "coverage": {
+  "backward_total": 1,
+  "forward_total": 2,
+  "missing": [],
+  "sources": [
+   "crossref_work",
+   "europepmc_results"
+  ]
+ },
+ "edges": [
+  {
+   "direction": "backward",
+   "evidence": "materials\\seed.json#/work/reference/0",
+   "from": "doi:10.5555/anchor.seed",
+   "relation": "cites",
+   "sources": [
+    "crossref_work"
+   ],
+   "to": "doi:10.5555/anchor.frontier"
+  },
+  {
+   "direction": "forward",
+   "evidence": "materials\\citing.json#/response/resultList/result/0",
+   "from": "doi:10.5555/anchor.citing.one",
+   "relation": "cites",
+   "sources": [
+    "europepmc_results"
+   ],
+   "to": "doi:10.5555/anchor.seed"
+  },
+  {
+   "direction": "forward",
+   "evidence": "materials\\citing.json#/response/resultList/result/1",
+   "from": "doi:10.5555/anchor.citing.two",
+   "relation": "cites",
+   "sources": [
+    "europepmc_results"
+   ],
+   "to": "doi:10.5555/anchor.seed"
+  }
+ ],
+ "forward": [
+  {
+   "direction": "forward",
+   "doi": "10.5555/anchor.citing.two",
+   "sources": [
+    "europepmc_results"
+   ],
+   "title": "Another later work citing the seed",
+   "why": "cites the seed (materials\\citing.json#/response/resultList/result/1)",
+   "work_id": "doi:10.5555/anchor.citing.two",
+   "year": 2024
+  },
+  {
+   "direction": "forward",
+   "doi": "10.5555/anchor.citing.one",
+   "sources": [
+    "europepmc_results"
+   ],
+   "title": "A later work citing the seed",
+   "why": "cites the seed (materials\\citing.json#/response/resultList/result/0)",
+   "work_id": "doi:10.5555/anchor.citing.one",
+   "year": 2023
+  }
+ ],
+ "paths": [
+  {
+   "depth": 1,
+   "hops": [
+    {
+     "evidence": "materials\\seed.json#/work/reference/0",
+     "from": "doi:10.5555/anchor.seed",
+     "to": "doi:10.5555/anchor.frontier"
+    }
+   ],
+   "target": "doi:10.5555/anchor.frontier"
+  }
+ ],
+ "related": [],
+ "seed": {
+  "doi": "10.5555/anchor.seed",
+  "pmid": "",
+  "resolved": true,
+  "title": "Anchor case seed: a paper that builds on F"
+ },
+ "status": "success",
+ "uncertainty": "4 edge(s) beyond depth 1 were pruned and are listed in dropped_edges lateral links are derived only from shared reference lists (bibliographic coupling, >=2 shared works); they are reported in 'related' and never as citation edges"
+}

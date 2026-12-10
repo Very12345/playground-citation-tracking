@@ -1,0 +1,20 @@
+{
+ "stages": {
+  "emit": {
+   "edges": 5,
+   "seconds": 0.007
+  },
+  "expand": {
+   "edges": 5,
+   "nodes": 6,
+   "seconds": 0.002
+  },
+  "ingest": {
+   "backward": 5,
+   "forward": 2,
+   "records": 8,
+   "seconds": 0.003
+  }
+ },
+ "total_seconds": 0.012
+}

@@ -1,0 +1,19 @@
+[
+ {
+  "depth": 1,
+  "hops": [
+   {
+    "citation_direction": "from_cites_to",
+    "from": "doi:10.5555/anchor.seed",
+    "group": "backward",
+    "locator": "materials\\seed.json#/work/reference/0",
+    "relation": "cites",
+    "sources": [
+     "crossref_work"
+    ],
+    "to": "doi:10.5555/anchor.frontier"
+   }
+  ],
+  "target": "doi:10.5555/anchor.frontier"
+ }
+]

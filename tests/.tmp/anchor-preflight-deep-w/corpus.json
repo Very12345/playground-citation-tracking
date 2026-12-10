@@ -1,0 +1,250 @@
+{
+ "backward_edges": [
+  {
+   "direction": "backward",
+   "from": "doi:10.5555/anchor.seed",
+   "locator": "materials\\seed.json#/work/reference/0",
+   "relation": "cites",
+   "sources": [
+    "crossref_work"
+   ],
+   "to": "doi:10.5555/anchor.frontier"
+  },
+  {
+   "direction": "backward",
+   "from": "doi:10.5555/anchor.frontier",
+   "locator": "materials\\frontier.json#/work/reference/0",
+   "relation": "cites",
+   "sources": [
+    "crossref_work"
+   ],
+   "to": "doi:10.5555/anchor.sharedtarget"
+  },
+  {
+   "direction": "backward",
+   "from": "doi:10.5555/anchor.frontier",
+   "locator": "materials\\frontier.json#/work/reference/1",
+   "relation": "cites",
+   "sources": [
+    "crossref_work"
+   ],
+   "to": "doi:10.5555/anchor.frontier.own"
+  },
+  {
+   "direction": "backward",
+   "from": "doi:10.5555/anchor.aa.unrelated.p",
+   "locator": "materials\\unrelated_p.json#/work/reference/0",
+   "relation": "cites",
+   "sources": [
+    "crossref_work"
+   ],
+   "to": "doi:10.5555/anchor.sharedtarget"
+  },
+  {
+   "direction": "backward",
+   "from": "doi:10.5555/anchor.ab.unrelated.q",
+   "locator": "materials\\unrelated_q.json#/work/reference/0",
+   "relation": "cites",
+   "sources": [
+    "crossref_work"
+   ],
+   "to": "doi:10.5555/anchor.sharedtarget"
+  }
+ ],
+ "case_id": "anchor-case",
+ "declared_counts": {
+  "crossref_is_referenced_by_count": 2,
+  "europepmc_citation_hits": 2
+ },
+ "declared_seed": {
+  "doi": "10.5555/anchor.seed",
+  "title": "Anchor case seed: a paper that builds on F",
+  "year": 2020
+ },
+ "files": [
+  {
+   "file": "materials\\seed.json",
+   "kind": "crossref_work"
+  },
+  {
+   "file": "materials\\frontier.json",
+   "kind": "crossref_work"
+  },
+  {
+   "file": "materials\\unrelated_p.json",
+   "kind": "crossref_work"
+  },
+  {
+   "file": "materials\\unrelated_q.json",
+   "kind": "crossref_work"
+  },
+  {
+   "file": "materials\\citing.json",
+   "kind": "europepmc_results"
+  }
+ ],
+ "forward_edges": [
+  {
+   "direction": "forward",
+   "from": "doi:10.5555/anchor.citing.one",
+   "locator": "materials\\citing.json#/response/resultList/result/0",
+   "relation": "cites",
+   "sources": [
+    "europepmc_results"
+   ],
+   "to": "doi:10.5555/anchor.seed"
+  },
+  {
+   "direction": "forward",
+   "from": "doi:10.5555/anchor.citing.two",
+   "locator": "materials\\citing.json#/response/resultList/result/1",
+   "relation": "cites",
+   "sources": [
+    "europepmc_results"
+   ],
+   "to": "doi:10.5555/anchor.seed"
+  }
+ ],
+ "input_dir": "D:\\Work\\玻尔Playground\\efficiency-5\\citation-tracking-skill\\tests\\anchor-case",
+ "layer2_edges": 5,
+ "problems": [],
+ "records": {
+  "doi:10.5555/anchor.aa.unrelated.p": {
+   "authors": "anchortest",
+   "doi": "10.5555/anchor.aa.unrelated.p",
+   "locators": [
+    "materials\\unrelated_p.json#/work"
+   ],
+   "sources": [
+    "crossref_work"
+   ],
+   "title": "An unrelated paper P",
+   "work_id": "doi:10.5555/anchor.aa.unrelated.p",
+   "year": null
+  },
+  "doi:10.5555/anchor.ab.unrelated.q": {
+   "authors": "anchortest",
+   "doi": "10.5555/anchor.ab.unrelated.q",
+   "locators": [
+    "materials\\unrelated_q.json#/work"
+   ],
+   "sources": [
+    "crossref_work"
+   ],
+   "title": "An unrelated paper Q",
+   "work_id": "doi:10.5555/anchor.ab.unrelated.q",
+   "year": null
+  },
+  "doi:10.5555/anchor.citing.one": {
+   "authors": "citer c",
+   "doi": "10.5555/anchor.citing.one",
+   "locators": [
+    "materials\\citing.json#/response/resultList/result/0"
+   ],
+   "native": "10.5555/anchor.citing.one",
+   "pmid": "90000001",
+   "sources": [
+    "europepmc_results"
+   ],
+   "title": "A later work citing the seed",
+   "work_id": "doi:10.5555/anchor.citing.one",
+   "year": 2023
+  },
+  "doi:10.5555/anchor.citing.two": {
+   "authors": "citer d",
+   "doi": "10.5555/anchor.citing.two",
+   "locators": [
+    "materials\\citing.json#/response/resultList/result/1"
+   ],
+   "native": "10.5555/anchor.citing.two",
+   "pmid": "90000002",
+   "sources": [
+    "europepmc_results"
+   ],
+   "title": "Another later work citing the seed",
+   "work_id": "doi:10.5555/anchor.citing.two",
+   "year": 2024
+  },
+  "doi:10.5555/anchor.frontier": {
+   "authors": "anchortest",
+   "doi": "10.5555/anchor.frontier",
+   "locators": [
+    "materials\\frontier.json#/work",
+    "materials\\seed.json#/work/reference/0"
+   ],
+   "sources": [
+    "crossref_work"
+   ],
+   "title": "The frontier method",
+   "work_id": "doi:10.5555/anchor.frontier",
+   "year": null
+  },
+  "doi:10.5555/anchor.frontier.own": {
+   "authors": "frontier f",
+   "doi": "10.5555/anchor.frontier.own",
+   "locators": [
+    "materials\\frontier.json#/work/reference/1"
+   ],
+   "native": "10.5555/anchor.frontier.own",
+   "sources": [
+    "crossref_work"
+   ],
+   "title": "Frontier's own follow-up",
+   "unstructured": false,
+   "work_id": "doi:10.5555/anchor.frontier.own",
+   "year": 2016
+  },
+  "doi:10.5555/anchor.seed": {
+   "authors": "anchortest",
+   "doi": "10.5555/anchor.seed",
+   "locators": [
+    "materials\\seed.json#/work"
+   ],
+   "sources": [
+    "crossref_work"
+   ],
+   "title": "Anchor case seed: a paper that builds on F",
+   "work_id": "doi:10.5555/anchor.seed",
+   "year": null
+  },
+  "doi:10.5555/anchor.sharedtarget": {
+   "authors": "target t",
+   "doi": "10.5555/anchor.sharedtarget",
+   "locators": [
+    "materials\\frontier.json#/work/reference/0",
+    "materials\\unrelated_p.json#/work/reference/0",
+    "materials\\unrelated_q.json#/work/reference/0"
+   ],
+   "native": "10.5555/anchor.sharedtarget",
+   "sources": [
+    "crossref_work"
+   ],
+   "title": "A shared evaluation benchmark",
+   "unstructured": false,
+   "work_id": "doi:10.5555/anchor.sharedtarget",
+   "year": 2012
+  }
+ },
+ "seed": {
+  "authors": "anchortest",
+  "doi": "10.5555/anchor.seed",
+  "locators": [
+   "materials\\seed.json#/work"
+  ],
+  "sources": [
+   "crossref_work"
+  ],
+  "title": "Anchor case seed: a paper that builds on F",
+  "work_id": "doi:10.5555/anchor.seed",
+  "year": null
+ },
+ "seed_candidates": [
+  {
+   "confidence": 1.0,
+   "conflict": "",
+   "title": "Anchor case seed: a paper that builds on F",
+   "work_id": "doi:10.5555/anchor.seed"
+  }
+ ],
+ "unparsed": []
+}
