@@ -21,6 +21,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import _common as C  # noqa: E402
 import time
+try:
+    import roles as ROLES
+except ImportError:  # pragma: no cover
+    ROLES = None
 import time
 
 
@@ -510,6 +514,7 @@ def main() -> int:
     backward = [edge for edge in edges if edge["direction"] == "backward"]
     forward = [edge for edge in edges if edge["direction"] == "forward"]
 
+    role_model = ROLES.label_all(edges, records, seed_id) if ROLES else {"counts": {}}
     related_pairs = compute_related(corpus, entity_of, edges, seed_id)
     aspects = {
         "forward_backward": ("checked_findings" if backward else "no_data")
@@ -572,6 +577,7 @@ def main() -> int:
                 "identity_merge": ("checked_findings" if duplicate_clusters else "checked_no_issue"),
             },
             "dangling_hops": dangling_hops,
+            "edge_roles": role_model.get("counts", {}),
             "missing": missing,
             "declared_counts": declared,
         },
@@ -583,17 +589,20 @@ def main() -> int:
     csv_path = os.path.join(paths["work"], "edges.csv")
     with open(csv_path, "w", encoding="utf-8", newline="") as handle:
         writer = csv.writer(handle)
-        writer.writerow(["from", "to", "relation", "direction", "direction_verified", "sources", "locators"])
+        writer.writerow(["from", "to", "relation", "role", "direction", "direction_verified",
+                         "sources", "locators", "role_basis"])
         for edge in edges:
             writer.writerow(
                 [
                     edge["from"],
                     edge["to"],
                     edge["relation"],
+                    edge.get("role", ""),
                     edge["direction"],
                     "yes" if edge.get("direction_verified", True) else "CONFLICT",
                     ";".join(edge["sources"]),
                     ";".join(edge["locators"]),
+                    edge.get("role_basis", ""),
                 ]
             )
 

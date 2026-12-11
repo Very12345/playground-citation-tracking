@@ -1,2 +1,2 @@
-https://github.com/Very12345/playground-citation-tracking/tree/lineR3-evidence/weekly-skill
+https://github.com/Very12345/playground-citation-tracking/tree/lineR4-roles/weekly-skill
 SKILL.md

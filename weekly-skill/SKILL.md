@@ -67,6 +67,24 @@ python -B $S/audit.py  --input /input --work /app/work --output /app/output    #
 种子身份来自 `case.json` 的 `seed`；对不上时保留候选与冲突（`seed_candidates`），
 不自己造一个种子。
 
+## 0.3 每条边都带"它是干什么的"
+
+`expand.py` 给每条边打一个角色标签，依据只有两处：**种子自己摘要里的措辞**，和**施引方摘要里的声明句**。
+不按年份、不按引用量、不按题名相似度。
+
+| 角色 | 判据 |
+|-|-|
+| `method_origin` | 种子方法句里出现的方法/软件名，在被引作品的题名或摘要里同名命中 |
+| `dataset_origin` | 同上，但命中的是种子数据句里的数据集名 |
+| `prior_work` | 种子引用它，但没有名字命中 |
+| `improvement` | 施引方摘要出现"we extend / we reproduce / we improve"这类施事表述 |
+| `critique` | 施引方摘要是否定结论、无法复现或明确反驳 |
+| `application` | 施引但没有上述声明 |
+| `other` | 非种子两端的横向关系 |
+
+角色与 `role_basis`（命中名或原句）都写进 `edges.csv` 与 `graph.json` 的 `coverage.edge_roles`，
+逐条可复核。**没有摘要就不给 `method_origin`/`critique`，只给 `prior_work`/`application` 并说明原因。**
+
 ## 1. 铁律
 
 1. **不补造**。没有记录就说没有记录，不生成 DOI、题名、年份、引用关系。查不到与不存在是两件事。

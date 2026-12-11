@@ -267,6 +267,17 @@ def report_markdown(payload: dict, graph: dict) -> str:
         "|-|-|",
         *summary_rows,
         "",
+        "## 逐边角色（依据：种子措辞 / 施引声明句）",
+        "",
+    ]
+    role_counts = ((graph.get("coverage") or {}).get("edge_roles")) or {}
+    if role_counts:
+        for role, count in sorted(role_counts.items(), key=lambda kv: (-kv[1], kv[0])):
+            lines.append(f"- `{role}`：{count} 条边")
+    else:
+        lines.append("- 本次材料不足以判定边角色。")
+    lines += [
+        "",
         "## 后向文献（方法/数据出处）",
         "",
     ]
