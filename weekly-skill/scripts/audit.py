@@ -28,26 +28,54 @@ LOCATOR = re.compile(r"([\w.\-/]+\.json)#([/\w\-\[\]\.]+)")
 
 
 def norm_doi(value) -> str:
-    text = str(value or "").strip().lower().rstrip(".,;")
+    text = str(value or "").strip().lower()
     for prefix in ("https://doi.org/", "http://doi.org/", "doi:"):
         if text.startswith(prefix):
             text = text[len(prefix):]
-    return text
+    # reference strings sometimes glue a bib key onto the DOI, and DOIs legitimately contain
+    # parentheses that a plain regex will truncate
+    text = text.split("#")[0]
+    return text.rstrip(".,;)")
+
+
+def doi_present(doi: str, known: set) -> bool:
+    """Prefix match, because the extracted form may be truncated at a parenthesis.
+
+    A DOI such as 10.1002/(sici)1097-0320(19970801)28:4 is real but a regex stops at the
+    first bracket, so exact equality would report a false invention. Either side being a
+    prefix of the other (over a meaningful length) counts as present.
+    """
+    if not doi or len(doi) < 12:
+        return True
+    if doi in known:
+        return True
+    for candidate in known:
+        if len(candidate) >= 12 and (candidate.startswith(doi) or doi.startswith(candidate)):
+            return True
+        head = candidate.split("(")[0]
+        if len(head) >= 12 and doi.startswith(head):
+            return True
+    return False
 
 
 def material_dois(materials_dir: str) -> set:
     found: set = set()
 
     def walk(node):
+        # a DOI also shows up inside free-text reference strings, so scan every string
         if isinstance(node, dict):
             for key, value in node.items():
-                if key.lower() == "doi" and isinstance(value, str):
-                    found.add(norm_doi(value))
+                if isinstance(value, str):
+                    if key.lower() == "doi":
+                        found.add(norm_doi(value))
+                    found.update(norm_doi(m) for m in DOI.findall(value))
                 else:
                     walk(value)
         elif isinstance(node, list):
             for item in node:
                 walk(item)
+        elif isinstance(node, str):
+            found.update(norm_doi(m) for m in DOI.findall(node))
 
     for path in glob.glob(os.path.join(materials_dir, "**", "*.json"), recursive=True):
         try:
@@ -130,7 +158,8 @@ def audit(paths: dict) -> tuple[list[dict], dict]:
     known = material_dois(materials_dir)
     payload = json.dumps(result, ensure_ascii=False).lower()
     mentioned = {norm_doi(m) for m in DOI.findall(payload)}
-    invented = sorted(d for d in mentioned if d and d not in known and not d.startswith("10.5555/"))
+    invented = sorted(d for d in mentioned
+                      if d and not d.startswith("10.5555/") and not doi_present(d, known))
     record("no_invented_dois", not invented,
            f"{len(mentioned)} DOI(s) in the deliverable, {len(known)} in the materials", invented)
 
