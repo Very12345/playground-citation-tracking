@@ -57,7 +57,23 @@ python -B $S/audit.py  --input /input --work /app/work --output /app/output    #
 | 要合并同一工作的预印本/会议版/期刊版 | 要抓取未授权全文 |
 | 要区分"直接引用"与"仅方法关联" | 要判断文献的科学结论是否正确 |
 
-## 0.2 输入自适应
+## 0.2 契约自适应（8 种形状都吃）
+
+`case.json` 的 `output_contract` 形状不可预知，`emit.py` 先归一化再出件：
+
+| 形状 | 处理 |
+|-|-|
+| JSON-Schema `{properties:{...}, required:[...]}` | 直接按 schema 出件 |
+| `{required:[...]}`（无 properties） | 字段名取自 required，类型取默认 |
+| `{fields:{名:说明}}` / `{required_fields:[...]}` / `{output_fields:[...]}` | 取出字段名，标记 `_meta.contract_shape_derived` |
+| 裸映射 `{字段:说明}` | 视为字段表 |
+| 纯列表 `["case_id", ...]` | 视为字段名列表 |
+| 字段别名（`id`/`references`/`citations`/`related_works`/`notes` 等） | 映射到本流程的规范字段 |
+
+没产出的字段填**类型正确的空值**并记入 `audit.json` 的 `gaps`；`_meta.auto_filled` 列出本次自动补齐的字段，
+方便人工优先复核。**契约形状不合法时不放弃**：按 `references/CONTRACT.md` 的保底结构出件并在 `uncertainty` 声明。
+
+## 0.3 输入自适应
 
 `ingest.py` 按形状识别材料，不按文件名猜：Crossref work、Europe PMC references / results、
 摘要包、BibTeX/RIS/CSV 边表、PDF 参考文献。识别不了的文件记进 `unparsed` 并写进 `uncertainty`，

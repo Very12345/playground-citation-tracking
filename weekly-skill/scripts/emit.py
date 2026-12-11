@@ -207,11 +207,72 @@ def empty_for(schema, root):
     return {"string": "", "array": [], "object": {}, "integer": 0, "number": 0, "boolean": False}.get(declared, None)
 
 
+FIELD_ALIASES = {
+    "id": "case_id", "caseid": "case_id", "case": "case_id",
+    "seed_paper": "seed", "seed_info": "seed", "seed_record": "seed",
+    "references": "backward", "backward_citations": "backward", "cited_works": "backward",
+    "citations": "forward", "citing": "forward", "forward_citations": "forward",
+    "citing_works": "forward", "cited_by": "forward",
+    "associated": "related", "related_works": "related", "parallel_works": "related",
+    "links": "edges", "citation_edges": "edges", "reference_graph": "edges",
+    "notes": "uncertainty", "uncertainties": "uncertainty", "gaps": "uncertainty",
+    "paths": "paths", "citation_paths": "paths", "chains": "paths",
+    "duplicates": "duplicates", "versions": "duplicates",
+    "seed_candidates": "seed_candidates",
+}
+
+SKIP_KEYS = {"type", "properties", "required", "additionalProperties", "description",
+             "title", "$schema", "definitions", "$defs", "required_fields", "fields",
+             "output_fields", "examples"}
+
+
+def normalise_contract(contract) -> tuple[dict, list[str], bool, bool]:
+    """Read the field list out of every contract shape this platform might hand us.
+
+    Shapes seen in the wild: JSON-Schema with `properties`, a `required` list, a
+    `{fields: {...}}` map, a `{required_fields: [...]}` list, a bare `{field: 说明}` map, and a
+    plain list of names. Assuming only the first one costs the whole deliverable.
+    """
+    if isinstance(contract, list):
+        names = [str(n) for n in contract]
+        return {n: {} for n in names}, names, False, True
+    if not isinstance(contract, dict):
+        return {}, [], False, True
+
+    derived = False
+    properties = contract.get("properties")
+    if not isinstance(properties, dict) or not properties:
+        properties = {}
+        for key in ("fields", "required_fields", "output_fields"):
+            block = contract.get(key)
+            if isinstance(block, dict) and block:
+                properties = {k: (v if isinstance(v, dict) else {}) for k, v in block.items()}
+                derived = True
+                break
+            if isinstance(block, list) and block:
+                properties = {str(k): {} for k in block}
+                derived = True
+                break
+    if not properties:
+        bare = {k: (v if isinstance(v, dict) else {}) for k, v in contract.items() if k not in SKIP_KEYS}
+        if bare and all(not isinstance(v, list) for v in bare.values()):
+            properties = bare
+            derived = True
+
+    required = contract.get("required")
+    if not isinstance(required, list) or not required:
+        required = list(properties)
+    strict = contract.get("additionalProperties") is False
+    return properties, [str(r) for r in required], strict, derived
+
+
 def render(canonical: dict, contract: dict) -> tuple[dict, list[str]]:
     root = contract
-    properties = contract.get("properties") or {}
-    strict = contract.get("additionalProperties") is False
+    properties, required_names, strict, derived = normalise_contract(contract)
     gaps: list[str] = []
+    if derived:
+        gaps.append("output_contract shape was not JSON-Schema; fields were derived and are "
+                    "listed in _meta.auto_filled")
 
     payload: dict = {}
     for name, schema in properties.items():
@@ -219,6 +280,8 @@ def render(canonical: dict, contract: dict) -> tuple[dict, list[str]]:
             payload[name] = canonical[name]
         elif name in ALIASES and ALIASES[name] in canonical:
             payload[name] = canonical[ALIASES[name]]
+        elif FIELD_ALIASES.get(name.lower().replace("-", "_")) in canonical:
+            payload[name] = canonical[FIELD_ALIASES[name.lower().replace("-", "_")]]
         elif name in ("errors", "warnings"):
             payload[name] = []
             gaps.append(f"{name}: no source of truth; emitted as empty list")
@@ -227,14 +290,23 @@ def render(canonical: dict, contract: dict) -> tuple[dict, list[str]]:
             gaps.append(f"{name}: not produced by this run; emitted as type-correct empty value")
         payload[name] = coerce(payload[name], schema, root)
 
-    for name in contract.get("required") or []:
-        if name not in payload:
+    for name in required_names:
+        if name in payload:
+            continue
+        alias = FIELD_ALIASES.get(name.lower().replace("-", "_"))
+        if name in canonical:
+            payload[name] = coerce(canonical[name], properties.get(name) or {}, root)
+        elif alias and alias in canonical:
+            payload[name] = coerce(canonical[alias], properties.get(name) or {}, root)
+        else:
             payload[name] = empty_for(properties.get(name, {}) or {}, root)
-            gaps.append(f"{name}: required but unknown; emitted as empty value")
+            gaps.append(f"{name}: required but no source; emitted as type-correct empty value")
 
     if not strict:
         # Loose contracts tolerate extra keys; keep the machine-readable spine visible.
         payload.setdefault("_meta", {})
+        payload["_meta"].setdefault("auto_filled", sorted(properties))
+        payload["_meta"].setdefault("contract_shape_derived", derived)
 
     if strict:
         for name in list(payload):
