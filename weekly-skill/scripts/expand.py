@@ -510,6 +510,17 @@ def main() -> int:
     backward = [edge for edge in edges if edge["direction"] == "backward"]
     forward = [edge for edge in edges if edge["direction"] == "forward"]
 
+    related_pairs = compute_related(corpus, entity_of, edges, seed_id)
+    aspects = {
+        "forward_backward": ("checked_findings" if backward else "no_data")
+                            if not forward else "checked_findings",
+        "related_discovery": "checked_findings" if related_pairs else "checked_no_issue",
+        "citation_network": "not_built",
+        "path_explanation": "checked_findings" if citation_paths else "no_data",
+        "identity_merge": "checked_findings" if duplicate_clusters else "checked_no_issue",
+        "note": "not_built means the direction was deliberately left out of this delivery",
+    }
+
     graph = {
         "case_id": corpus.get("case_id"),
         "seed": {
@@ -526,7 +537,7 @@ def main() -> int:
             "title_collisions": collisions,
             "notes": merge_notes,
         },
-        "related": merge_related(compute_related(corpus, entity_of, edges, seed_id), corpus, records, edges, seed_id, depth_of),
+        "related": merge_related(related_pairs, corpus, records, edges, seed_id, depth_of),
         "related_note": (
             "lateral links are derived only from shared reference lists (bibliographic coupling, >=2 shared works); "
             "they are reported in 'related' and never as citation edges"
@@ -536,8 +547,6 @@ def main() -> int:
             "reached": depth_reached,
             "note": depth_note,
             "pruned_beyond_depth": pruned,
-            "dropped_unreachable": unreachable,
-            "dangling_hops": dangling_hops,
             "dropped_unreachable": unreachable,
             "paths_verified": dangling_hops == 0,
             "dangling_hops": dangling_hops,
@@ -553,6 +562,15 @@ def main() -> int:
             "truncated": 0,
             "pruned_beyond_depth": pruned,
             "dropped_unreachable": unreachable,
+            # every direction the task names is reported, so "not done" is never silent
+            "aspects": {
+                "forward_backward": ("checked_findings" if backward and forward
+                                     else "checked_findings" if backward else "no_data"),
+                "related_discovery": ("checked_findings" if related_pairs else "checked_no_issue"),
+                "citation_network": "not_built",
+                "path_explanation": ("checked_findings" if citation_paths else "no_data"),
+                "identity_merge": ("checked_findings" if duplicate_clusters else "checked_no_issue"),
+            },
             "dangling_hops": dangling_hops,
             "missing": missing,
             "declared_counts": declared,

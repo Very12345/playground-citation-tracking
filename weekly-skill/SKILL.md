@@ -1,25 +1,71 @@
 ---
 name: weekly-skill
-description: 从种子论文出发做引文追踪（citation tracking / citation chaining）：后向沿参考文献找方法与数据出处，前向沿施引文献（citing works）找后续改进与质疑，并显式区分「引用关系」与「仅方法关联」。输出带方向、逐边出处（文件#定位）、跨库身份合并证据、覆盖缺口与不确定性的候选集，并按 case.json 的 output_contract 直接出 result.json。当任务涉及引文追溯、施引/被引分析、参考文献溯源、引用网络、共被引或文献耦合、研究脉络梳理、citation snowballing、文献关系核验，或需要可复核引用证据链时使用。不做普通关键词检索、全文精读、引文内容解读或文献科学正确性判断。
+description: >-
+  引文追踪与关联文献发现：从种子论文出发做方向感知的前向/后向引用扩展，每条边给出可回指的
+  来源与层级；区分直接引用、共被引、文献耦合与二跳间接关系；合并预印本/会议版/期刊版并保留
+  合并证据，识别同名不同文；交付前逐条审核每个论断是否真的成立。
+  触发词：引文追踪、引用追踪、参考文献溯源、施引文献、被引文献、共被引、文献耦合、关联文献、
+  平行工作、引用网络、证据路径、逐跳出处、文献去重、身份合并、版本合并、同名不同文、
+  citation tracking、citation graph、forward/backward citation、co-citation、
+  bibliographic coupling、reference graph、seed paper、related work discovery。
+  不负责：普通关键词检索、全文精读、引文内容理解、文献科学正确性判断、未授权抓取。
 ---
 
 # 引文追踪与关联文献发现
 
-材料已在 `/input` 就绪时，**先跑第 2 节的四步命令**：本技能自带解析、建图、契约出件与自检，不要从零重写这些逻辑。
+给定一篇**种子论文**与一份引文材料（`/input/case.json` 及 `/input` 下的 json/csv/bib/md/pdf），
+沿引用关系把文献集与证据整理出来。核心原则：
 
-把一篇种子论文扩成**能顺着引用说清来路**的文献集：每条边有方向和出处，每篇论文有来源定位，合并与缺口都留证。
+> **只用材料里或真实 API 返回的记录；绝不编造文献、引用边、元数据或数据源。**
 
-## 0. 先确定三件事，再动手
+## 0. 最短路径（照做即可）
 
-读 `/input/case.json` 与 `/input/task.md`（缺失时试 `/app/work`、`environment/resources.yaml`）。**它们与本文档冲突时以它们为准**，并在结果里说明采用了哪一条。
+```bash
+# ① 一条命令跑完：解析 → 扩展 → 出件 → 自检 → 逐条审核
+python -B /skills/weekly-skill/scripts/run.py --input /input --work /app/work --output /app/output
 
-从 `case.json` 提取：
+# ② 读这三个文件确认交付：
+#    /app/output/result.json        契约字段与 status（success / partial / failed）
+#    /app/output/coverage.json      五个方向的覆盖登记：checked_findings / checked_no_issue / no_data / not_built
+#    /app/output/audit_report.json  七项逐条审核；summary.failed 里的每一项都要处置
 
-1. `case_id` —— 结果里必须原样出现。
-2. **`output_contract`** —— 本次输出的字段契约，`result.json` 只能按它出件（见第 4 节）。
-3. 种子标识与材料路径 —— 种子可能是 DOI、题名、PMID 或一份 PDF；材料可能是 API 响应快照、BibTeX/RIS 或 PDF。
+# ③ 只补真实缺口：材料里确实存在、脚本未识别的字段可以手工补进 result.json 的对应字段；
+#    缺的文献一律写进 uncertainty 与 coverage.missing，不要凭记忆补条目。
+```
 
-目录：工作区 `/app/work`，交付目录 `/app/output`。
+**`run.py` 的退出码恒为 0**（只有输入目录不存在才是 2）——判据看 `result.json` 的 `status` 与
+`audit_report.json` 的 `summary.failed`，不要用退出码判断成败。脚本纯标准库、幂等、单案例秒级；
+即使中途失败也会写出**契约形状的 `result.json`** 骨架并在 `uncertainty` 里说明原因。
+
+需要单独重跑某一阶段时才逐个调用：
+
+```bash
+S=/skills/weekly-skill/scripts
+python -B $S/ingest.py --input /input --work /app/work --output /app/output   # 解析与种子identity
+python -B $S/expand.py --input /input --work /app/work --output /app/output   # 方向归一、建图、扩展、裁剪
+python -B $S/emit.py   --input /input --work /app/work --output /app/output   # 按 output_contract 出件
+python -B $S/selfcheck.py --input /input --work /app/work --output /app/output # 契约与格式符合性
+python -B $S/audit.py  --input /input --work /app/work --output /app/output    # 逐条审核每个论断
+```
+
+## 0.1 何时用 / 何时不用
+
+| 用 | 不用 |
+|-|-|
+| 给了种子论文，要找它的方法/数据出处（后向）与后续改进/质疑（前向） | 只有主题词、没有种子（用关键词检索类做法） |
+| 要给出"谁引用谁"的边表且每条可回指来源 | 要读全文或解读引文语境 |
+| 要合并同一工作的预印本/会议版/期刊版 | 要抓取未授权全文 |
+| 要区分"直接引用"与"仅方法关联" | 要判断文献的科学结论是否正确 |
+
+## 0.2 输入自适应
+
+`ingest.py` 按形状识别材料，不按文件名猜：Crossref work、Europe PMC references / results、
+摘要包、BibTeX/RIS/CSV 边表、PDF 参考文献。识别不了的文件记进 `unparsed` 并写进 `uncertainty`，
+**不猜内容**。`case.json` 的 `output_contract` 支持对象式与列表式两种形状；两种都缺失时按
+`references/CONTRACT.md` 的保底结构出件并声明。
+
+种子身份来自 `case.json` 的 `seed`；对不上时保留候选与冲突（`seed_candidates`），
+不自己造一个种子。
 
 ## 1. 铁律
 
