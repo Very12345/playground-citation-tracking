@@ -69,6 +69,39 @@ python -B /skills/weekly-skill/scripts/selfcheck.py --input /input --work /app/w
 
 交付物：`/app/output/result.json`（契约）、`REPORT.md`（人读，含分类计数表）、`edges.csv`、`nodes.csv`、`paths.json`（逐跳路径）、`coverage.json`、`audit.json`、`performance.json`（各阶段耗时）。
 
+## 4.5 逐条审核（第 ⑤ 步）
+
+`audit.py` 不问"格式对不对"，只问"这句话是不是真的"，逐条给出通过/失败：
+
+| 检查 | 失败意味着 |
+|-|-|
+| `hops_in_edge_table` | 交付的某条路径在最终边表里找不到对应边 |
+| `direction_from_endpoints` | 方向不是由端点决定，而是猜的 |
+| `related_states_evidence` | 某条关联没有写出具体共同证据 |
+| `no_invented_dois` | 交付里出现了材料中没有的 DOI |
+| `merges_have_evidence` | 合并没有留证据 |
+| `depth_respected` | 限深之后仍有更深的路径 |
+| `missing_coverage_stated` | 某个方向为空却没有声明缺口 |
+
+任何一项失败 → `STATUS=partial` 并写进 `audit_report.json`。
+**失败项要修数据，不要改检查**；确实无法修的，写进 `uncertainty` 说明原因。
+
+## 4.6 常见逻辑陷阱
+
+判断依据只有材料里的记录；引用量、年份、题名相似度都不是依据。
+完整对照表（12 组"错误做法 / 为什么错 / 正确做法 / 需要什么证据"，全部来自真实运行）：
+
+→ 读 `references/PITFALLS.md`
+
+最容易犯的三条，先记住：
+
+1. **题名相似 ≠ 同一篇**：回复、勘误、评论故意复用题名，是另一份文档，不得合并。
+2. **共被引 / 文献耦合 ≠ 引用**：只能进 `related` 并写明共同证据，不得画成引用边。
+3. **引用量高 ≠ 相关**：排序只看证据强度；上游计数只用来描述覆盖缺口。
+
+出件前逐条自问：这一跳的出处能否解释**这一跳为什么存在**？这条关联的共同证据是什么？
+这个数字是"记录里写的"还是"我推的"？
+
 ## 5. 异常处理
 
 | CODE | 含义 | 动作 |

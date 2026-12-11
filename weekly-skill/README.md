@@ -45,6 +45,7 @@ python -B scripts/selfcheck.py --input assets/example --work /tmp/ct-work --outp
 | `nodes.csv` | 节点表：work_id/title/year/doi/sources |
 | `coverage.json` | 覆盖度与缺口 |
 | `audit.json` | 契约字段、校验结果、未填字段与原因 |
+| `audit_report.json` | 逐条审核结果：每个论断是否真的成立（见 `references/PITFALLS.md`） |
 | `paths.json` | 每个节点到种子的引用路径，逐跳绑定实际遍历边（sources/locator/relation），出件前校验每跳都存在于边表 |
 | `performance.json` | 各阶段耗时与计数（用于效率核对） |
 

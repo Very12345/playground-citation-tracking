@@ -105,3 +105,23 @@
 - 第二层扩展只有在材料含被引论文自身参考文献时才成立；否则如实停在 1 层，不用相似度造中间节点。
 - 仅实现 Crossref / Europe PMC 两类响应解析；其他格式进 `unparsed`。
 - 在线补抓为可选路径，默认关闭；离线与在线的结论会分开标注。
+
+
+## 审核回环（第 ⑤ 步）
+
+`selfcheck.py` 只回答"格式与契约对不对"；`audit.py` 回答"这句话是不是真的"，
+逐条给出 7 项不变量的通过/失败，并把失败项写进 `audit_report.json`：
+
+| 不变量 | 抓的是什么错 |
+|-|-|
+| `hops_in_edge_table` | 路径跳在最终边表里找不到对应边 |
+| `direction_from_endpoints` | 方向不是由端点决定 |
+| `related_states_evidence` | 关联没有具体共同证据 |
+| `no_invented_dois` | 交付里出现材料中没有的 DOI |
+| `merges_have_evidence` | 合并没有留证据 |
+| `depth_respected` | 限深后仍有更深路径 |
+| `missing_coverage_stated` | 方向为空却没声明缺口 |
+
+失败时的处置顺序是**修数据**，不是改检查；无法修的写进 `uncertainty`。
+
+12 组真实发生过的"错误做法 / 为什么错 / 正确做法 / 需要什么证据"见 `references/PITFALLS.md`。
