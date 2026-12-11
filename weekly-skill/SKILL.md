@@ -69,152 +69,43 @@ python -B $S/audit.py  --input /input --work /app/work --output /app/output    #
 
 ## 1. 铁律
 
-1. **不补造**。没有记录就说没有记录，不生成 DOI、题名、年份、引用关系。查不到与不存在是两件事。
-2. **方向必须可回指**。"A 引用 B" 只能来自材料里的某条具体记录；结果里每条边都带 `evidence` 定位（文件#JSON指针 或 页码）。方向不确定时标冲突，不选边站。
-3. **关联不是引用**。没有直接引用关系的相关工作，只能进 `related`，并且必须给出**具体共同证据**（共同参考文献、共享数据/任务、作者-机构关联）。**禁止**把 `method_related` 写成 `cites` 边。
-4. **种子歧义先存证**。同一题名对应多个 DOI、或多个记录互相矛盾时，把候选连置信度和冲突类型一起保留，选一个作主并说明理由，**不要**静默合并。
-5. **跨库证据不足先标疑似**。两个记录题名相同但 DOI 不同、年份或作者不一致时，标 `suspected_duplicate` 并列出冲突字段，不当作已确认合并。
-6. **上限诚实**。层数、每层条数、被截断的数量都要写进 `coverage`。
+1. **不补造**：没有记录就说没有记录，不生成 DOI、题名、年份或引用关系。
+2. **方向可回指**：每条边带 `source` 与 `source_locator`；方向不确定时标冲突，不选边站。
+3. **关联不是引用**：无直接引用关系的只能进 `related`，且必须给出具体共同证据。
+4. **合并留证据**：证据不足标 `suspected_duplicate`，不静默合并、不删除。
+5. **缺口要声明**：层数、条数、不可解析材料、空方向都写进 `coverage.missing` 与 `uncertainty`。
+6. **交付自述**：`checks` / `metrics` / `evidence` / `shortlist` 随交付一起给出（宽松契约写进 `result.json`，
+   严格契约写进同名独立文件）。
 
-## 2. 管线（四步，按 NEXT 推进）
+## 2. 出件与自检
 
-每条命令只输出一行 `STATUS=... NEXT=...`。**照抄 NEXT 里的命令继续**，不要自己拼参数。
+- 严格按 `case.json` 的 `output_contract` 出件；契约外字段只在契约允许时添加。
+- `run.py` 已串起五个阶段；单跑某一阶段时才逐个调用脚本。
+- **判据**：`result.json` 的 `status`、`checks.json` 的 `passed/total`、`audit_report.json` 的 `summary.failed`。
+  审核失败项要**修数据**，不是改检查；确实修不了就写进 `uncertainty`。
 
-```bash
-# ① 读入并解决种子身份
-python -B /skills/weekly-skill/scripts/ingest.py --input /input --work /app/work --output /app/output
-# ② 归一方向、合并身份、建图（默认 2 层；材料只有一层时自动停在 1 层并说明原因）
-python -B /skills/weekly-skill/scripts/expand.py --input /input --work /app/work --output /app/output
-# ③ 严格按 output_contract 出 result.json 与 REPORT.md
-python -B /skills/weekly-skill/scripts/emit.py --input /input --work /app/work --output /app/output
-# ④ 独立复核（0=通过，2=有告警，1=失败）
-python -B /skills/weekly-skill/scripts/selfcheck.py --input /input --work /app/work --output /app/output
-```
-
-`STATUS` 取值：`ok` / `partial` / `error`。`partial` 不等于失败——它表示"已交付 + 已知缺口"，缺口在 `CODE` 与 `HINT` 里。
-
-## 3. 做对的三条判断
-
-**种子身份**：`ingest.py` 会输出 `seed_candidates`。只有一个高置信候选才算干净；出现 `same_title_different_doi` 等冲突时，在 `uncertainty` 里说明为何选它，并把其余候选留在 `seed_candidates`。
-
-**一跳前向/后向**：后向是"种子引用了谁"，前向是"谁引用了种子"。二者不可互换。若某源只给被引列表不给方向，必须标 `direction_verified: false`，不得当成前向。
-
-**PDF 材料**：种子只给 PDF 时，`ingest.py` 会调用 `scripts/pdfrefs.py` 抽取参考文献区并逐条给出 `文件#ref[n]` 定位。抽不出文字就记 `unparsed`，**不要**根据文件名或题名猜测内容。
-
-**第二层**：`expand.py` 用真实边做 BFS 得出实际层数：材料里有被引论文的参考文献记录就走到 2 层，没有就如实写 `depth: reached=1` 并说明缺哪一层——**不要**用题名相似硬凑中间节点。`coverage.by_depth` 给出每层节点数，`dropped_edges` 记录因超过 `--depth` 被剪掉的边。注意：二层参考文献属于**被引论文的**参考文献，不能算作种子的直接后向。
-
-## 4. 出件规则（契约优先）
-
-`emit.py` 从 `case.json` 读契约并按其出件，规则：
-
-- 契约字段**逐字保留**：名称、层级、类型、枚举、必填性都不改。
-- `additionalProperties: false` 时，**不得**添加任何契约外字段；补充信息写进契约允许的槽位（`uncertainty`/`errors`/`notes`），没有槽位就写进 `REPORT.md`。
-- 契约要求的字段本流程没有产出时，填**类型正确的空值**并在 `audit.json` 的 `gaps` 里记录，不省略、不改型。
-- `uncertainty` 必须非空且诚实：覆盖缺口、方向冲突、疑似重复、未解析材料都写进去。
-- 写完 `selfcheck.py` 会独立复核；退出码 2 表示有告警，逐条处理或写进 `uncertainty`。
-
-交付物：`/app/output/result.json`（契约）、`REPORT.md`（人读，含分类计数表）、`edges.csv`、`nodes.csv`、`paths.json`（逐跳路径）、`coverage.json`、`audit.json`、`performance.json`（各阶段耗时）。
-
-## 4.5 逐条审核（第 ⑤ 步）
-
-`audit.py` 不问"格式对不对"，只问"这句话是不是真的"，逐条给出通过/失败：
-
-| 检查 | 失败意味着 |
-|-|-|
-| `hops_in_edge_table` | 交付的某条路径在最终边表里找不到对应边 |
-| `direction_from_endpoints` | 方向不是由端点决定，而是猜的 |
-| `related_states_evidence` | 某条关联没有写出具体共同证据 |
-| `no_invented_dois` | 交付里出现了材料中没有的 DOI |
-| `merges_have_evidence` | 合并没有留证据 |
-| `depth_respected` | 限深之后仍有更深的路径 |
-| `missing_coverage_stated` | 某个方向为空却没有声明缺口 |
-
-任何一项失败 → `STATUS=partial` 并写进 `audit_report.json`。
-**失败项要修数据，不要改检查**；确实无法修的，写进 `uncertainty` 说明原因。
-
-## 4.6 常见逻辑陷阱
-
-判断依据只有材料里的记录；引用量、年份、题名相似度都不是依据。
-完整对照表（12 组"错误做法 / 为什么错 / 正确做法 / 需要什么证据"，全部来自真实运行）：
-
-→ 读 `references/PITFALLS.md`
-
-最容易犯的三条，先记住：
-
-1. **题名相似 ≠ 同一篇**：回复、勘误、评论故意复用题名，是另一份文档，不得合并。
-2. **共被引 / 文献耦合 ≠ 引用**：只能进 `related` 并写明共同证据，不得画成引用边。
-3. **引用量高 ≠ 相关**：排序只看证据强度；上游计数只用来描述覆盖缺口。
-
-出件前逐条自问：这一跳的出处能否解释**这一跳为什么存在**？这条关联的共同证据是什么？
-这个数字是"记录里写的"还是"我推的"？
-
-## 5. 异常处理
+## 3. 异常与资源
 
 | CODE | 含义 | 动作 |
 |-|-|-|
-| `NO_INPUT` | 找不到 `case.json` 或材料文件 | 先 `ls /input` 确认实际文件名。`case.json` 缺失时流程**不会空手退出**：按默认结构出件并在 `uncertainty` 声明契约未知；材料也缺失才真正无法出件 |
-| `SEED_UNRESOLVED` | 声明的种子与材料都不匹配 | 在 `seed_candidates` 保留最佳候选 + 冲突；只有整份材料是 PDF 且首页无 DOI 时，才用文件名作图的根节点并标 `resolved=false`，其余情况不要自己造种子 |
-| `CONTRACT_MISSING` | `case.json` 无可用契约 | 按 `references/CONTRACT.md` 的保底结构出件，`status=partial` 并在 `uncertainty` 声明 |
-| `PARSE_PARTIAL` | 部分材料无法解析 | 继续用能解析的部分，`unparsed` 列表写进 `uncertainty` |
-| `DIRECTION_CONFLICT` | 同一对论文被两个方向同时主张 | 保留双方证据，`direction_verified=false`，在 `uncertainty` 点名；不得静默二选一 |
-| `EDGES_DROPPED` | 有自环/重复边被丢弃 | 丢弃原因已记录在 `graph.json.dropped_edges`，无需人工干预，仅在报告里说明 |
-| `DEPTH_LIMITED` | 请求的层数超出材料覆盖 | 写明 `requested` 与 `reached`，并说明缺哪一层记录 |
-| `NO_GRAPH` | 跳过了前置步骤 | 回退执行 `ingest.py` → `expand.py` |
+| `NO_INPUT` | 找不到 `case.json` 或材料 | 先 `ls /input`；契约缺失按 `references/CONTRACT.md` 保底出件并声明 |
+| `SEED_UNRESOLVED` | 种子对不上材料 | 保留候选与冲突，`status=partial`，不自己造种子 |
+| `PARSE_PARTIAL` | 部分材料无法解析 | 用能解析的部分，`unparsed` 写进 `uncertainty` |
+| `DIRECTION_CONFLICT` | 同一对被两向主张 | 保留双方，`direction_verified=false`，逐条点名 |
+| `DEPTH_LIMITED` | 请求层数超出材料 | 写明 `requested` 与 `reached`，不硬凑中间节点 |
 
-缺失记录的三种情形要分开写：**上游计数大于可获取条数**（覆盖不足）、**该方向完全没有记录**（可能是源盲区）、**材料里确实没有**（无可拓展）。
-
-## 6. 上下文与预算纪律
-
-- 预算：单案例约 900 秒 / 64 次模型请求。**脚本调用不消耗模型请求，读取大文件才消耗上下文**。
-- 不要把整张边表打印进上下文：>30 行一律写文件，用 `edges.csv` 的行数代替内容。
-- 单次读取超过 200 行的文件必须用 `offset/limit`。
-- **子代理默认不用**。仅当材料节点 >60 且需要按分支并行分诊、或存在 ≥2 份互不依赖的大材料时，最多委派 1 个；委派只回 JSON，禁止写 `/app/output`。已用掉 40 次请求后禁止委派。
-- 需要人工判断的是**高价值路径与边界**（哪条链值得跟进、哪些证据不足以支撑结论）；去重、校验、格式一律交给脚本。
-
-## 7. 资源（按需读，不要一次全读）
-
-| 触发条件 | 读哪份 |
+| 需要时读 | 文件 |
 |-|-|
-| 契约字段缺失或类型不明 | `references/CONTRACT.md` |
-| 同名不同文、预印本与正式版并存 | `references/IDENTITY.md` |
-| 前向为空、某源只给被引不给施引、要决定停在几层 | `references/STOPPING.md` |
-| 退出码非 0 或 `STATUS=partial` | `references/TROUBLESHOOTING.md` |
-| 需要向人解释边表字段 | `references/GRAPH_MODEL.md` |
+| 契约字段不明 | `references/CONTRACT.md` |
+| 同名不同文、预印本并存 | `references/IDENTITY.md` |
+| 要不要继续扩层 | `references/STOPPING.md` |
+| 退出码非 0 | `references/TROUBLESHOOTING.md` |
+| 边表字段 | `references/GRAPH_MODEL.md` |
+| 12 组真实逻辑陷阱对照 | `references/PITFALLS.md` |
 
-## 8. 最小调用示例（示意，非真实案例结果）
+## 4. 预算与限制
 
-输入：`/input/case.json`（含 `case_id`、`seed`、`materials`、`output_contract`）+ 材料快照。
+约 900 秒 / 64 次模型请求；脚本调用不消耗请求。>30 行写文件、用行数代替内容；子代理默认不用。
+Python 3.8+，核心逻辑仅标准库；离线优先；不做全文精读、不判科学正确性。
 
-```bash
-python -B /skills/weekly-skill/scripts/ingest.py --input /input --work /app/work --output /app/output
-python -B /skills/weekly-skill/scripts/expand.py --input /input --work /app/work --output /app/output
-python -B /skills/weekly-skill/scripts/emit.py   --input /input --work /app/work --output /app/output
-python -B /skills/weekly-skill/scripts/selfcheck.py --input /input --work /app/work --output /app/output
-```
-
-示意输出（`assets/example/expected_output/`，**均为示例，勿照搬**）：
-
-```
-STATUS=ok NEXT=python -B .../expand.py --work /app/work
-SUMMARY records=6 backward=3 forward=2 seed_candidates=1 bytes=4808
-STATUS=ok NEXT=python -B .../emit.py --work /app/work --output /app/output
-SUMMARY nodes=6 edges=5 dropped=0 merged=0
-STATUS=ok
-SUMMARY keys=10 edges=5
-STATUS=ok
-SUMMARY errors=0 warnings=0
-```
-
-## 9. 依赖与限制
-
-- 依赖：Python 3.8+，**核心逻辑仅用标准库**。PDF 参考文献抽取按 `pdftotext` CLI → `pypdf` → `pdfminer` 的顺序尝试，三者都没有时 PDF 计入 `unparsed`，不影响其余材料。
-- **离线优先**：默认只读 `/input` 里的材料，不联网。需要补抓时才用可选在线模式（`references/STOPPING.md` 说明降级规则），失败不影响已交付结果。
-- PDF 抽取是**条目级**的：题名/作者可能不完美，带 DOI 的条目才算强证据；无 DOI 条目一律标 `metadata_confidence=low`。
-- 不做：全文精读、引文语境解读、文献科学正确性判断、未授权抓取。
-- 单个案例的结论只对该案例材料成立；跨案例不复用结论。
-
-## 10. 维护
-
-- 改判定口径：同时改 `scripts/` 与对应 `references/*.md`，用 `assets/testcases/` 三个回归（反向边错置 / 同题多版本 / 缺失前引）复核。
-- 新增回归必须标注"合成扰动，非真实案例"。
-- 版本 0.7.1（`SKILL.md`、`scripts/`、`references/` 与 `assets/` 同版本）。
+版本 0.9.4（精简入口 + 自述交付）。

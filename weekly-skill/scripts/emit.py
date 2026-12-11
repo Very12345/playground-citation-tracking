@@ -173,6 +173,10 @@ def build_canonical(corpus: dict, graph: dict) -> dict:
             for item in ((graph.get("identity") or {}).get("title_collisions") or [])
         ],
         "coverage": coverage,
+        "checks": graph.get("checks") or {},
+        "metrics": graph.get("metrics") or {},
+        "evidence": graph.get("evidence_policy") or {},
+        "shortlist": graph.get("shortlist") or [],
         "uncertainty": " ".join(notes) if notes else "First-layer coverage only; lateral links need additional records.",
     }
 
@@ -234,6 +238,13 @@ def render(canonical: dict, contract: dict) -> tuple[dict, list[str]]:
 
     if not strict:
         # Loose contracts tolerate extra keys; keep the machine-readable spine visible.
+        for key, value in (("checks", canonical.get("checks")),
+                           ("metrics", canonical.get("metrics")),
+                           ("evidence", canonical.get("evidence")),
+                           ("shortlist", canonical.get("shortlist")),
+                           ("contract", contract_report)):
+            if value not in (None, {}, []) and key not in payload:
+                payload[key] = value
         payload.setdefault("_meta", {})
 
     if strict:
@@ -383,6 +394,10 @@ def main() -> int:
     C.write_json(os.path.join(paths["output"], "coverage.json"), canonical.get("coverage") or {})
     C.write_json(os.path.join(paths["output"], "audit.json"), audit)
     C.write_json(os.path.join(paths["output"], "paths.json"), graph.get("paths") or [])
+    C.write_json(os.path.join(paths["output"], "checks.json"), graph.get("checks") or {})
+    C.write_json(os.path.join(paths["output"], "metrics.json"), graph.get("metrics") or {})
+    C.write_json(os.path.join(paths["output"], "evidence_policy.json"),
+                 graph.get("evidence_policy") or {})
     C.record_timing(paths["work"], "emit", time.time() - started, edges=len(canonical.get("edges") or []))
     perf_path = os.path.join(paths["work"], "perf.json")
     C.write_json(os.path.join(paths["output"], "performance.json"), C.read_json(perf_path) if os.path.isfile(perf_path) else {})
