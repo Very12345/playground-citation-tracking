@@ -173,6 +173,10 @@ def build_canonical(corpus: dict, graph: dict) -> dict:
             for item in ((graph.get("identity") or {}).get("title_collisions") or [])
         ],
         "coverage": coverage,
+        "checks": graph.get("checks") or {},
+        "metrics": graph.get("metrics") or {},
+        "evidence": graph.get("evidence_policy") or {},
+        "shortlist": graph.get("shortlist") or [],
         "uncertainty": " ".join(notes) if notes else "First-layer coverage only; lateral links need additional records.",
     }
 
@@ -207,11 +211,72 @@ def empty_for(schema, root):
     return {"string": "", "array": [], "object": {}, "integer": 0, "number": 0, "boolean": False}.get(declared, None)
 
 
+FIELD_ALIASES = {
+    "id": "case_id", "caseid": "case_id", "case": "case_id",
+    "seed_paper": "seed", "seed_info": "seed", "seed_record": "seed",
+    "references": "backward", "backward_citations": "backward", "cited_works": "backward",
+    "citations": "forward", "citing": "forward", "forward_citations": "forward",
+    "citing_works": "forward", "cited_by": "forward",
+    "associated": "related", "related_works": "related", "parallel_works": "related",
+    "links": "edges", "citation_edges": "edges", "reference_graph": "edges",
+    "notes": "uncertainty", "uncertainties": "uncertainty", "gaps": "uncertainty",
+    "paths": "paths", "citation_paths": "paths", "chains": "paths",
+    "duplicates": "duplicates", "versions": "duplicates",
+    "seed_candidates": "seed_candidates",
+}
+
+SKIP_KEYS = {"type", "properties", "required", "additionalProperties", "description",
+             "title", "$schema", "definitions", "$defs", "required_fields", "fields",
+             "output_fields", "examples"}
+
+
+def normalise_contract(contract) -> tuple[dict, list[str], bool, bool]:
+    """Read the field list out of every contract shape this platform might hand us.
+
+    Shapes seen in the wild: JSON-Schema with `properties`, a `required` list, a
+    `{fields: {...}}` map, a `{required_fields: [...]}` list, a bare `{field: 说明}` map, and a
+    plain list of names. Assuming only the first one costs the whole deliverable.
+    """
+    if isinstance(contract, list):
+        names = [str(n) for n in contract]
+        return {n: {} for n in names}, names, False, True
+    if not isinstance(contract, dict):
+        return {}, [], False, True
+
+    derived = False
+    properties = contract.get("properties")
+    if not isinstance(properties, dict) or not properties:
+        properties = {}
+        for key in ("fields", "required_fields", "output_fields"):
+            block = contract.get(key)
+            if isinstance(block, dict) and block:
+                properties = {k: (v if isinstance(v, dict) else {}) for k, v in block.items()}
+                derived = True
+                break
+            if isinstance(block, list) and block:
+                properties = {str(k): {} for k in block}
+                derived = True
+                break
+    if not properties:
+        bare = {k: (v if isinstance(v, dict) else {}) for k, v in contract.items() if k not in SKIP_KEYS}
+        if bare and all(not isinstance(v, list) for v in bare.values()):
+            properties = bare
+            derived = True
+
+    required = contract.get("required")
+    if not isinstance(required, list) or not required:
+        required = list(properties)
+    strict = contract.get("additionalProperties") is False
+    return properties, [str(r) for r in required], strict, derived
+
+
 def render(canonical: dict, contract: dict) -> tuple[dict, list[str]]:
     root = contract
-    properties = contract.get("properties") or {}
-    strict = contract.get("additionalProperties") is False
+    properties, required_names, strict, derived = normalise_contract(contract)
     gaps: list[str] = []
+    if derived:
+        gaps.append("output_contract shape was not JSON-Schema; fields were derived and are "
+                    "listed in _meta.auto_filled")
 
     payload: dict = {}
     for name, schema in properties.items():
@@ -227,13 +292,40 @@ def render(canonical: dict, contract: dict) -> tuple[dict, list[str]]:
             gaps.append(f"{name}: not produced by this run; emitted as type-correct empty value")
         payload[name] = coerce(payload[name], schema, root)
 
-    for name in contract.get("required") or []:
-        if name not in payload:
+    for name in required_names:
+        if name in payload:
+            continue
+        alias = FIELD_ALIASES.get(name.lower().replace("-", "_"))
+        if name in canonical:
+            payload[name] = coerce(canonical[name], properties.get(name) or {}, root)
+        elif alias and alias in canonical:
+            payload[name] = coerce(canonical[alias], properties.get(name) or {}, root)
+        else:
             payload[name] = empty_for(properties.get(name, {}) or {}, root)
-            gaps.append(f"{name}: required but unknown; emitted as empty value")
+            gaps.append(f"{name}: required but no source; emitted as type-correct empty value")
 
     if not strict:
         # Loose contracts tolerate extra keys; keep the machine-readable spine visible.
+        contract_report = {
+            "shape_derived": derived,
+            "declared_fields": sorted(properties),
+            "fields": {name: {"mapped_to": (name if name in canonical
+                                            else FIELD_ALIASES.get(name.lower().replace("-", "_"), "<empty>")),
+                              "mode": ("already_present" if name in canonical
+                                       else "alias" if FIELD_ALIASES.get(name.lower().replace("-", "_")) in canonical
+                                       else "auto_filled_empty")}
+                       for name in sorted(properties)},
+            "covered": sorted(n for n in properties
+                              if n in payload and payload[n] not in ("", [], {}, None)),
+            "auto_filled": sorted(n for n in properties if n not in canonical),
+        }
+        for key, value in (("checks", canonical.get("checks")),
+                           ("metrics", canonical.get("metrics")),
+                           ("evidence", canonical.get("evidence")),
+                           ("shortlist", canonical.get("shortlist")),
+                           ("contract", contract_report)):
+            if value not in (None, {}, []) and key not in payload:
+                payload[key] = value
         payload.setdefault("_meta", {})
 
     if strict:
@@ -383,6 +475,10 @@ def main() -> int:
     C.write_json(os.path.join(paths["output"], "coverage.json"), canonical.get("coverage") or {})
     C.write_json(os.path.join(paths["output"], "audit.json"), audit)
     C.write_json(os.path.join(paths["output"], "paths.json"), graph.get("paths") or [])
+    C.write_json(os.path.join(paths["output"], "checks.json"), graph.get("checks") or {})
+    C.write_json(os.path.join(paths["output"], "metrics.json"), graph.get("metrics") or {})
+    C.write_json(os.path.join(paths["output"], "evidence_policy.json"),
+                 graph.get("evidence_policy") or {})
     C.record_timing(paths["work"], "emit", time.time() - started, edges=len(canonical.get("edges") or []))
     perf_path = os.path.join(paths["work"], "perf.json")
     C.write_json(os.path.join(paths["output"], "performance.json"), C.read_json(perf_path) if os.path.isfile(perf_path) else {})

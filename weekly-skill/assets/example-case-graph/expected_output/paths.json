@@ -1,0 +1,19 @@
+[
+ {
+  "depth": 1,
+  "hops": [
+   {
+    "citation_direction": "from_cites_to",
+    "from": "doi:10.9000/seed.2024.001",
+    "group": "backward",
+    "locator": "case.json#/reference_graph",
+    "relation": "cites",
+    "sources": [
+     "case_graph"
+    ],
+    "to": "doi:10.9000/prior.2019.001"
+   }
+  ],
+  "target": "doi:10.9000/prior.2019.001"
+ }
+]

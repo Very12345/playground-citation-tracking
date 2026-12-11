@@ -1,0 +1,38 @@
+{
+ "_meta": {},
+ "backward": [
+  {
+   "direction": "backward",
+   "doi": "10.9000/prior.2019.001",
+   "sources": [
+    "case_graph"
+   ],
+   "title": "Gated Routing Revisited",
+   "why": "listed in the seed reference list (case.json#/reference_graph)",
+   "work_id": "doi:10.9000/prior.2019.001",
+   "year": 2019
+  }
+ ],
+ "case_id": "shape-probe",
+ "contract": {
+  "auto_filled": [],
+  "covered": [],
+  "declared_fields": [],
+  "fields": {},
+  "shape_derived": false
+ },
+ "forward": [
+  {
+   "direction": "forward",
+   "doi": "10.9000/follow.2025.001",
+   "sources": [
+    "case_graph"
+   ],
+   "title": "Scaling Sparse Routing",
+   "why": "cites the seed (case.json#/reference_graph)",
+   "work_id": "doi:10.9000/follow.2025.001",
+   "year": 2025
+  }
+ ],
+ "status": "success"
+}

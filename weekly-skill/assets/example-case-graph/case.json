@@ -1,0 +1,52 @@
+{
+ "case_id": "shape-probe",
+ "seed": {
+  "id": "P1",
+  "doi": "10.9000/seed.2024.001",
+  "title": "A Sparse Routing Method for Retrieval"
+ },
+ "papers": [
+  {
+   "id": "P1",
+   "doi": "10.9000/seed.2024.001",
+   "title": "A Sparse Routing Method for Retrieval",
+   "year": 2024,
+   "abstract": "We present SparseRoute, a routing method for retrieval."
+  },
+  {
+   "id": "P2",
+   "doi": "10.9000/prior.2019.001",
+   "title": "Gated Routing Revisited",
+   "year": 2019
+  },
+  {
+   "id": "P3",
+   "doi": "10.9000/follow.2025.001",
+   "title": "Scaling Sparse Routing",
+   "year": 2025,
+   "abstract": "We extend SparseRoute to larger corpora."
+  }
+ ],
+ "reference_graph": [
+  {
+   "source": "P1",
+   "target": "P2",
+   "direction": "cites"
+  },
+  {
+   "source": "P3",
+   "target": "P1",
+   "direction": "cites"
+  }
+ ],
+ "output_contract": {
+  "type": "object",
+  "required": [
+   "case_id",
+   "status",
+   "backward",
+   "forward"
+  ],
+  "additionalProperties": true
+ }
+}

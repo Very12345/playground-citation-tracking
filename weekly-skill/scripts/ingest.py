@@ -20,6 +20,11 @@ import _common as C  # noqa: E402
 import time
 
 try:
+    import casegraph
+except ImportError:  # pragma: no cover
+    casegraph = None
+
+try:
     import pdfrefs
 except ImportError:  # pragma: no cover - helper is shipped alongside
     pdfrefs = None
@@ -375,12 +380,30 @@ def main() -> int:
         except (json.JSONDecodeError, UnicodeDecodeError):
             unparsed.append(label)
             continue
+        # A material file may hold a bare JSON array (papers, edges, references). That is a
+        # valid shape, not an error, and it must never crash the run.
+        if isinstance(payload, list):
+            harvested = casegraph.harvest({"papers": payload}) if casegraph else {"nodes": [], "edges": []}
+            if harvested["nodes"]:
+                parsed_files.append({"file": label, "kind": "case_graph[list]",
+                                     "nodes": len(harvested["nodes"]), "edges": len(harvested["edges"])})
+                for node_item in harvested["nodes"]:
+                    add_record(node_item["work_id"], dict(node_item["record"]),
+                               f"{label}#/[]", "record", "case_graph")
+                for edge in harvested["edges"]:
+                    raw_backward.append({"parent": edge["from"], "to": edge["to"],
+                                         "locator": edge["locator"], "source": "case_graph"})
+                continue
+            unparsed.append(label)
+            continue
+
         kind = sniff(payload)
         node = payload
-        for wrapper in ("response", "work", "message"):
-            if isinstance(node.get(wrapper), dict):
-                node = node[wrapper]
-                break
+        if isinstance(node, dict):
+            for wrapper in ("response", "work", "message"):
+                if isinstance(node.get(wrapper), dict):
+                    node = node[wrapper]
+                    break
         if kind == "unknown":
             unparsed.append(label)
             continue
@@ -409,6 +432,45 @@ def main() -> int:
             add_record(work, record, locator, role, kind)
             if role == "backward" and work not in ("title:", "doi:", "doi:None"):
                 raw_backward.append({"parent": parent, "to": work, "locator": locator, "source": kind})
+
+    # A case may carry the graph itself instead of API snapshots: papers plus edges, with
+    # endpoints as internal ids. Reading only the materials would deliver nothing at all.
+    case_notes: list[str] = []
+    if casegraph is not None:
+        harvested = casegraph.harvest(case)
+        case_notes = harvested.get("notes") or []
+        if harvested["nodes"]:
+            parsed_files.append({"file": "case.json", "kind": f"case_graph[{harvested['container']}]",
+                                 "nodes": len(harvested["nodes"]), "edges": len(harvested["edges"])})
+        for node in harvested["nodes"]:
+            add_record(node["work_id"], dict(node["record"]),
+                       f"case.json#/{harvested['container'] or 'papers'}", "record", "case_graph")
+        seed_hint = C.declared_seed(case)
+        seed_doi = C.norm_doi(seed_hint.get("doi"))
+        seed_title = C.title_key(seed_hint.get("title") or "")
+        seed_local = str((case.get("seed") or {}).get("id") or "") if isinstance(case.get("seed"), dict) else ""
+        seed_work = ("doi:" + seed_doi) if seed_doi else ("id:" + seed_local if seed_local else "")
+        for edge in harvested["edges"]:
+            if seed_work and edge["from"] == seed_work:
+                raw_backward.append({"parent": None, "to": edge["to"],
+                                     "locator": edge["locator"], "source": "case_graph"})
+            elif seed_work and edge["to"] == seed_work:
+                forward.append({"citing": edge["from"], "locator": edge["locator"],
+                                "source": "case_graph"})
+            else:
+                raw_backward.append({"parent": edge["from"], "to": edge["to"],
+                                     "locator": edge["locator"], "source": "case_graph"})
+        # The seed's own record must be flagged as the seed, otherwise the resolver reports
+        # it as declared-without-a-record and every seed edge loses its anchor.
+        if seed_work and seed_work in records:
+            roles[seed_work] = "seed"
+            seed_records.append(records[seed_work])
+        elif seed_local:
+            for node in harvested["nodes"]:
+                if str(node["record"].get("native") or "") == seed_local:
+                    roles[node["work_id"]] = "seed"
+                    seed_records.append(records.get(node["work_id"]) or node["record"])
+                    break
 
     declared = C.declared_seed(case)
     seed, candidates = resolve_seed(declared, seed_records, records, roles)

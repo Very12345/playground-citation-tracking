@@ -1,0 +1,3 @@
+from,to,relation,direction,direction_verified,sources,locators
+doi:10.9000/seed.2024.001,doi:10.9000/prior.2019.001,cites,backward,yes,case_graph,case.json#/reference_graph
+doi:10.9000/follow.2025.001,doi:10.9000/seed.2024.001,cites,forward,yes,case_graph,case.json#/reference_graph
