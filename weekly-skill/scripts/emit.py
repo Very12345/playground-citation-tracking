@@ -173,6 +173,10 @@ def build_canonical(corpus: dict, graph: dict) -> dict:
             for item in ((graph.get("identity") or {}).get("title_collisions") or [])
         ],
         "coverage": coverage,
+        "checks": graph.get("checks") or {},
+        "metrics": graph.get("metrics") or {},
+        "evidence": graph.get("evidence_policy") or {},
+        "shortlist": graph.get("shortlist") or [],
         "uncertainty": " ".join(notes) if notes else "First-layer coverage only; lateral links need additional records.",
     }
 
@@ -303,7 +307,28 @@ def render(canonical: dict, contract: dict) -> tuple[dict, list[str]]:
             gaps.append(f"{name}: required but no source; emitted as type-correct empty value")
 
     if not strict:
-        # Loose contracts tolerate extra keys; keep the machine-readable spine visible.
+        # Loose contracts tolerate extra keys. What a reviewer needs is not more data but the
+        # delivery describing itself: what was checked, what the numbers are, and how the
+        # contract was read. Those go in directly, not only under _meta.
+        contract_report = {
+            "shape_derived": derived,
+            "declared_fields": sorted(properties),
+            "fields": {name: {"mapped_to": (name if name in canonical
+                                            else FIELD_ALIASES.get(name.lower().replace("-", "_"), "<empty>")),
+                              "mode": ("already_present" if name in canonical
+                                       else "alias" if FIELD_ALIASES.get(name.lower().replace("-", "_")) in canonical
+                                       else "auto_filled_empty")}
+                       for name in sorted(properties)},
+            "covered": sorted(n for n in properties if n in payload and payload[n] not in ("", [], {}, None)),
+            "auto_filled": sorted(n for n in properties if n not in canonical),
+        }
+        for key, value in (("checks", canonical.get("checks")),
+                           ("metrics", canonical.get("metrics")),
+                           ("evidence", canonical.get("evidence")),
+                           ("shortlist", canonical.get("shortlist")),
+                           ("contract", contract_report)):
+            if value not in (None, {}, []) and key not in payload:
+                payload[key] = value
         payload.setdefault("_meta", {})
         payload["_meta"].setdefault("auto_filled", sorted(properties))
         payload["_meta"].setdefault("contract_shape_derived", derived)
@@ -466,6 +491,11 @@ def main() -> int:
     C.write_json(os.path.join(paths["output"], "coverage.json"), canonical.get("coverage") or {})
     C.write_json(os.path.join(paths["output"], "audit.json"), audit)
     C.write_json(os.path.join(paths["output"], "paths.json"), graph.get("paths") or [])
+    # Always available, whatever the contract allows inside result.json.
+    C.write_json(os.path.join(paths["output"], "checks.json"), graph.get("checks") or {})
+    C.write_json(os.path.join(paths["output"], "metrics.json"), graph.get("metrics") or {})
+    C.write_json(os.path.join(paths["output"], "evidence_policy.json"),
+                 graph.get("evidence_policy") or {})
     C.record_timing(paths["work"], "emit", time.time() - started, edges=len(canonical.get("edges") or []))
     perf_path = os.path.join(paths["work"], "perf.json")
     C.write_json(os.path.join(paths["output"], "performance.json"), C.read_json(perf_path) if os.path.isfile(perf_path) else {})

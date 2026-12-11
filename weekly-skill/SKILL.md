@@ -57,7 +57,22 @@ python -B $S/audit.py  --input /input --work /app/work --output /app/output    #
 | 要合并同一工作的预印本/会议版/期刊版 | 要抓取未授权全文 |
 | 要区分"直接引用"与"仅方法关联" | 要判断文献的科学结论是否正确 |
 
-## 0.2 契约自适应（8 种形状都吃）
+## 0.2 交付会自述
+
+`result.json` 不只放数据，还放**这次交付自己怎么判的**（契约宽松时直接写进 `result.json`；
+严格契约下写进同名独立文件，任何情况都能读到）：
+
+| 块 | 内容 |
+|-|-|
+| `checks` | Q1–Q8 逐条自检：种子可核验、每条边有来源与定位、方向明确、不引入输入外记录、合并只标记不删除且留证据、路径逐跳可解释、缺口已声明、角色判定带依据 |
+| `metrics` | 论文数/带定位数、边数（后向/前向/横向）、可达节点、最大深度、重复组、路径数、被裁数量 |
+| `evidence` | 方向策略、去重策略、不补造声明、角色策略，以及 3 条样例边 |
+| `shortlist` | 按角色优先级排序的前 10 条边（`method_origin`/`dataset_origin`/`critique`/`improvement` 优先） |
+| `contract` | 本次契约形状、每个字段映射到哪、哪些是自动补空 |
+
+对应独立文件：`checks.json` / `metrics.json` / `evidence_policy.json`。
+
+## 0.3 契约自适应（8 种形状都吃）
 
 `case.json` 的 `output_contract` 形状不可预知，`emit.py` 先归一化再出件：
 
@@ -73,7 +88,7 @@ python -B $S/audit.py  --input /input --work /app/work --output /app/output    #
 没产出的字段填**类型正确的空值**并记入 `audit.json` 的 `gaps`；`_meta.auto_filled` 列出本次自动补齐的字段，
 方便人工优先复核。**契约形状不合法时不放弃**：按 `references/CONTRACT.md` 的保底结构出件并在 `uncertainty` 声明。
 
-## 0.3 输入自适应
+## 0.4 输入自适应
 
 `ingest.py` 按形状识别材料，不按文件名猜：Crossref work、Europe PMC references / results、
 摘要包、BibTeX/RIS/CSV 边表、PDF 参考文献。识别不了的文件记进 `unparsed` 并写进 `uncertainty`，

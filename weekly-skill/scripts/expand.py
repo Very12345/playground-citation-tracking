@@ -307,6 +307,53 @@ def collect_edges(corpus: dict, entity_of: dict) -> tuple[list[dict], list[dict]
     return final, dropped
 
 
+def build_checks(edges: list[dict], records: dict, seed_id: str, citation_paths: list[dict],
+                 dangling_hops: int, duplicate_clusters: list, missing: list) -> dict:
+    """The self-audit a reader can see: one line per claim about this delivery."""
+    seed = records.get(seed_id) or {}
+    items: list[dict] = []
+
+    def add(code: str, title: str, ok: bool, detail: str) -> None:
+        items.append({"code": code, "title": title, "ok": bool(ok), "detail": detail})
+
+    seed_locators = seed.get("locators") or []
+    add("Q1", "种子标识可核验", bool(seed.get("doi") or seed.get("title")) and bool(seed_locators),
+        f"seed={seed.get('doi') or seed_id}; {len(seed_locators)} locator(s)")
+
+    nosource = [e for e in edges if not (e.get("sources") and e.get("locators"))]
+    add("Q2", "每条引用边都有数据源与定位", not nosource,
+        f"{len(edges)} edge(s); {len(nosource)} missing source or locator")
+
+    unverified = [e for e in edges if not e.get("direction_verified", True)]
+    add("Q3", "引用方向明确", not unverified,
+        f"backward={sum(1 for e in edges if e.get('direction') == 'backward')}, "
+        f"forward={sum(1 for e in edges if e.get('direction') == 'forward')}, "
+        f"lateral={sum(1 for e in edges if e.get('direction') == 'lateral')}, "
+        f"unverified={len(unverified)}")
+
+    orphan = [w for w, r in records.items() if not r.get("locators")]
+    add("Q4", "不引入输入外记录", not orphan,
+        f"{len(records)} work(s); {len(orphan)} without a material locator")
+
+    merge_bad = [c for c in duplicate_clusters
+                 if c.get("merge_confidence") != "suspected_duplicate" and not c.get("merge_evidence")]
+    add("Q5", "去重与版本合并只标记、不删除，且留证据", not merge_bad,
+        f"{len(duplicate_clusters)} group(s); {len(merge_bad)} without merge evidence")
+
+    add("Q6", "路径逐跳可解释", dangling_hops == 0,
+        f"{len(citation_paths)} path(s); {dangling_hops} hop(s) absent from the edge table")
+
+    add("Q7", "覆盖缺口已声明", bool(missing),
+        f"{len(missing)} declared gap(s)")
+
+    roled = [e for e in edges if e.get("role")]
+    with_basis = [e for e in roled if e.get("role_basis")]
+    add("Q8", "角色判定都带依据", bool(roled) and len(with_basis) == len(roled),
+        f"{len(roled)} labelled edge(s); {len(with_basis)} with a recorded basis")
+
+    return {"passed": sum(1 for i in items if i["ok"]), "total": len(items), "items": items}
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--input")
@@ -526,8 +573,59 @@ def main() -> int:
         "note": "not_built means the direction was deliberately left out of this delivery",
     }
 
+    checks = build_checks(edges, records, seed_id, citation_paths, dangling_hops,
+                          duplicate_clusters, missing)
+    metrics_block = {
+        "papers_total": len(records),
+        "papers_with_locator": sum(1 for r in records.values() if r.get("locators")),
+        "edges_total": len(edges),
+        "edges_backward": len(backward),
+        "edges_forward": len(forward),
+        "edges_lateral": sum(1 for e in edges if e.get("direction") == "lateral"),
+        "nodes_reached_from_seed": len(depth_of),
+        "max_depth": depth_reached,
+        "duplicate_groups": len(duplicate_clusters),
+        "paths": len(citation_paths),
+        "pruned_beyond_depth": pruned,
+        "dropped_unreachable": unreachable,
+        "directions_unverified": sum(1 for e in edges if not e.get("direction_verified", True)),
+    }
+    evidence_policy = {
+        "direction_policy": ("a direction is asserted only when the record type proves it; "
+                             "otherwise the edge stays lateral with direction_verified=false"),
+        "dedup_policy": ("merge only with recorded keys (DOI, or title plus author fields); "
+                         "anything weaker stays suspected_duplicate and is never deleted"),
+        "no_fabrication": ("every delivered work carries a material locator; works the materials "
+                           "do not contain are reported as gaps, never invented"),
+        "role_policy": ("a role comes from the seed's own wording or from a citing paper's claim "
+                        "sentence; recency and citation counts are never used"),
+        "sample_edges": [
+            {"from": e["from"], "to": e["to"], "direction": e.get("direction"),
+             "role": e.get("role"), "locator": (e.get("locators") or [""])[0]}
+            for e in edges[:3]
+        ],
+    }
+
+    priority = {"method_origin": 0, "dataset_origin": 1, "critique": 2, "improvement": 3,
+                "prior_work": 4, "application": 5, "other": 6}
+    ranked_edges = sorted(
+        [e for e in edges if e.get("from") == seed_id or e.get("to") == seed_id],
+        key=lambda e: (priority.get(e.get("role"), 9), e["from"], e["to"]))
+    shortlist = [
+        {"work_id": (e["to"] if e.get("from") == seed_id else e["from"]),
+         "role": e.get("role"), "direction": e.get("direction"),
+         "title": ((records.get(e["to"] if e.get("from") == seed_id else e["from"]) or {}).get("title") or "")[:200],
+         "basis": e.get("role_basis") or "",
+         "locator": (e.get("locators") or [""])[0]}
+        for e in ranked_edges[:10]
+    ]
+
     graph = {
         "case_id": corpus.get("case_id"),
+        "checks": checks,
+        "shortlist": shortlist,
+        "metrics": metrics_block,
+        "evidence_policy": evidence_policy,
         "seed": {
             "work_id": seed_id,
             "declared": corpus.get("declared_seed"),
